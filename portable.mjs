@@ -1,0 +1,3 @@
+import {readFileSync as read,writeFileSync} from 'node:fs';
+const html=read('dist/index.html','utf8').replace(/<link rel="(manifest|apple-touch-icon)"[^>]+>/g,'').replace(/<script type="module" crossorigin src="(\/assets\/[^" ]+)"><\/script>/,(_,path)=>'<script type="module">'+read('dist'+path,'utf8').replace(/<\/script/gi,'<\\/script')+'</script>').replace(/<link rel="stylesheet" crossorigin href="(\/assets\/[^" ]+)">/,(_,path)=>'<style>'+read('dist'+path,'utf8')+'</style>');
+writeFileSync('dist/portable.html',html);
