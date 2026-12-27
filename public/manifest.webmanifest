@@ -1,0 +1,24 @@
+{
+  "name": "Open Game Shelf",
+  "short_name": "Game Shelf",
+  "description": "Play solo, pass the phone, or share a turn.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#191c1b",
+  "theme_color": "#191c1b",
+  "icons": [
+    {
+      "src": "/icon192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

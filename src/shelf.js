@@ -1,0 +1,676 @@
+function panel(id, mode) {
+  const [title, desc] = catalog[id];
+  show(
+    `<div class=play><small>${mode}</small><h2>${title}</h2><p>${desc}</p><div id=panel></div><section id=send></section><div id=extra></div></div>`,
+  );
+}
+function table(id, log, key) {
+  const token = ++epoch;
+  panel(id, key ? "By message · encrypted" : "Pass & play");
+  root = createRoot($("panel"));
+  if (key) {
+    $("extra").innerHTML =
+      `<label for=key>Game key</label><input readonly id=key><p>Save and send this key once in a separate trusted channel. Open only the latest turn. Play with friends: rolls are not verified.</p>`;
+    $("key").value = key;
+    $("key").onclick = () => $("key").select();
+  }
+  function draw(history, play) {
+    root.render(
+      createElement(Table, { key: history, kind: id, log: history, play }),
+    );
+  }
+  function next(history) {
+    if (!key) return draw(history, next);
+    draw(history);
+    const iv = random(12);
+    crypt("encrypt", key, iv, enc.encode(id + ":" + history), "g1")
+      .then((data) => {
+        if (epoch === token)
+          output(link("g1." + pack([...iv, ...data])), "Send this turn link");
+      })
+      .catch(() => {
+        if (epoch === token) {
+          fail("Encryption unavailable. Use HTTPS.");
+          draw(log, next);
+        }
+      });
+  }
+  draw(log, next);
+}
+function challenge(id, seed) {
+  panel(id, "Solo · Challenge " + seed);
+  $("panel").innerHTML =
+    "<div id=status role=status></div><div id=grid class=compact></div>";
+  $("extra").innerHTML = "<button id=again class=alt>New challenge</button>";
+  $("again").onclick = () => challenge(id, (seed % 256) + 1);
+  let state = seed;
+  function pick(n) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return Math.floor((state / 4294967296) * n);
+  }
+  const pool = Array.from({ length: 25 }, (_, i) => i);
+  function sample(n) {
+    return Array.from(
+      { length: n },
+      () => pool.splice(pick(pool.length), 1)[0],
+    );
+  }
+  const status = (s) => ($("status").textContent = s);
+  function finish(s) {
+    status(s);
+    output(`${catalog[id][0]} · ${s}\n${link(id + "-" + seed)}`);
+  }
+  if (id === "sonar") {
+    const game = sonar(sample(3));
+    function render() {
+      const count = game.shots.size;
+      status(
+        `${[...game.shots.values()].filter((v) => v === 9).length}/3 found · ${count} scans`,
+      );
+      grid(
+        5,
+        (b, i) => {
+          const v = game.shots.get(i);
+          b.textContent = v === 9 ? "◆" : (v ?? "·");
+          b.disabled = v !== undefined || game.won();
+          if (v === 9) b.className = "lit";
+        },
+        (i) => {
+          game.fire(i);
+          render();
+        },
+      );
+      if (game.won()) finish(`Fleet found in ${count} scans`);
+    }
+    render();
+  }
+  if (id === "trail") {
+    const corridor = pick(5);
+    const mines = sample(25)
+        .filter((i) => i >= 5 && i < 20 && i % 5 !== corridor)
+        .slice(0, 5),
+      game = trail(mines);
+    function render() {
+      status(
+        game.path.length
+          ? `Steps: ${game.path.length}`
+          : "Start anywhere on the top row",
+      );
+      grid(
+        5,
+        (b, i) => {
+          const seen = game.path.includes(i);
+          b.disabled = !game.can(i);
+          b.textContent =
+            seen || game.end
+              ? mines.includes(i)
+                ? "✳"
+                : game.clue(i)
+              : b.disabled
+                ? ""
+                : "·";
+          b.className =
+            game.path.at(-1) === i
+              ? "lit"
+              : seen
+                ? "blue"
+                : b.disabled
+                  ? ""
+                  : "red";
+        },
+        (i) => {
+          game.step(i);
+          render();
+        },
+      );
+      if (game.end) finish(game.end + " · " + game.path.length + " steps");
+    }
+    render();
+  }
+  if (id === "draft") {
+    const game = draft(Array.from({ length: 20 }, () => 1 + pick(6)));
+    let round = 1;
+    function render(last = "") {
+      status(`${game.score} points · Hand ${round}/5 ${last}`);
+      grid(
+        2,
+        (b, i) => {
+          b.textContent = game.hand()[i];
+          b.disabled = game.selected.includes(i);
+          if (b.disabled) b.className = "lit";
+        },
+        (i) => {
+          const sum = game.take(i);
+          if (game.done()) {
+            $("grid").replaceChildren();
+            return finish(game.score + " / 50 points");
+          }
+          if (sum) round++;
+          render(sum ? "· Last sum " + sum : "");
+        },
+      );
+      $("grid").className = "cards";
+      $("grid").style.gridTemplateColumns = "repeat(4,1fr)";
+    }
+    render();
+  }
+  if (id === "digits" || id === "words") {
+    const words =
+        "SALT MOON LAMP MOSS HARP COIN WAVE GLOW BEAR TIDE STAR LANE BLUE SNOW PINE WOLF MINT DAWN WREN BIRD CLAY REED LAKE SAIL ROCK HILL LIME PEAR WIND DUNE FERN CORN GOLD OPAL BOAT FISH ECHO KITE KING WISH".split(
+          " ",
+        ),
+      word = id === "words",
+      answer = word
+        ? words[pick(words.length)]
+        : Array.from({ length: 4 }, () => pick(10)).join("");
+    let left = word ? 8 : 6;
+    status(left + " guesses left");
+    $("grid").outerHTML =
+      `<ol id=history></ol><form id=form><label for=guess>${word ? "Four letters" : "Four digits"}</label><input required maxlength=4 minlength=4 id=guess autocomplete=off inputmode=${word ? "text" : "numeric"} pattern="${word ? "[A-Za-z]" : "[0-9]"}{4}"><button id=check>Check</button></form>`;
+    $("form").onsubmit = (e) => {
+      e.preventDefault();
+      const guess = $("guess").value.toUpperCase(),
+        li = document.createElement("li");
+      li.textContent = guess + " " + hints(answer, guess).join("");
+      $("history").append(li);
+      left--;
+      if (guess === answer || !left) {
+        $("form").remove();
+        finish(
+          guess === answer
+            ? "Solved in " + $("history").children.length
+            : "Out of guesses",
+        );
+        if (guess !== answer) status("Answer: " + answer);
+      } else {
+        status(left + " guesses left");
+        $("guess").select();
+      }
+    };
+  }
+}
+import { createRoot } from "react-dom/client";
+import { createElement } from "react";
+import { Table } from "./App";
+import { sonar, trail, draft, hints, match } from "./engine/games";
+let root;
+const catalog = {
+  race: [
+    "Snakes & Ladders",
+    "Roll to 36. Climb green ladders, slide down red snakes and bounce back on overshoots.",
+    "↗ ↘",
+  ],
+  dice: [
+    "High Five",
+    "Roll up to three times. Tap dice to hold them, then bank one row each turn. Scores show P1 / P2.",
+    "⚄ ⚁",
+  ],
+  sonar: [
+    "Echo Fleet",
+    "Find three hidden vessels. Each miss counts all ships in its row and column, including hits.",
+    "◉ ≋",
+  ],
+  trail: [
+    "Mine Trail",
+    "Cross from the top row to the bottom. Step to any adjacent tile. Numbers count nearby mines.",
+    "✳ ⋯",
+  ],
+  words: [
+    "Word Compass",
+    "Find a four-letter word in eight guesses. ↑ means later in the alphabet, ↓ earlier.",
+    "A ↔ Z",
+  ],
+  digits: [
+    "Dial Lock",
+    "Crack four digits in six guesses. ↑ means higher and ↓ lower. Repeats allowed.",
+    "0 ↔ 9",
+  ],
+  draft: [
+    "Twelve",
+    "Pick three cards per hand. Exactly 12 earns 10 points. Below 12 score one per pip above 5. Go over and score zero.",
+    "♣ 12",
+  ],
+};
+
+const $ = (s) => document.getElementById(s),
+  view = $("view");
+let pc,
+  channel,
+  epoch = 0;
+function show(markup) {
+  root?.unmount();
+  root = null;
+  window.scrollTo(0, 0);
+  $("err").textContent = "";
+  view.innerHTML = markup;
+}
+function fail(s) {
+  $("err").textContent = s;
+}
+function clear() {
+  epoch++;
+  if (pc) pc.close();
+  pc = channel = null;
+}
+function home() {
+  clear();
+  try {
+    history.replaceState(null, "", location.href.split("#")[0]);
+  } catch {}
+  shelf();
+}
+$("home").onclick = home;
+function art(duo) {
+  return `<div aria-hidden=true class="art ${duo ? "duo" : ""}"><i>${Array.from("101010101", (v) => `<b class="${+v ? "on" : ""}"></b>`).join("")}</i></div>`;
+}
+function shelf() {
+  show(
+    `<h1>Pick a game.</h1><p>Play on your own, pass a turn in chat, or meet on the same network.</p><div class=shelf><article>${art(false)}<small>01 / Solo puzzle</small><h2>Green Light</h2><p>Light up the whole junction. Send your score and challenge a friend.</p><button id=solo>Play solo →</button></article><article>${art(true)}<small>02 / Two players</small><h2>Triplet</h2><p>Claim three in a row on a four-by-four board. Diagonals count.</p><div class=row><button id=local>Pass & play</button><button id=mail>By message</button><button id=live class=alt>Live nearby</button></div></article>${Object.entries(
+      catalog,
+    )
+      .map(
+        ([id, [name, desc, icon]]) =>
+          `<article><small>${["dice", "race"].includes(id) ? "Two players" : "Solo challenge"}</small><div class=stamp>${icon}</div><h2>${name}</h2><p>${desc}</p><div class=row><button id=${id}>${["dice", "race"].includes(id) ? "Pass & play" : "Play solo →"}</button>${["dice", "race"].includes(id) ? `<button class=alt id=${id}Mail>By message</button>` : ""}</div></article>`,
+      )
+      .join(
+        "",
+      )}</div><article class="car row"><div><small>03 / Solo · Companion site</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="https://carjam.asherwesterveld.com" target=_blank rel=noopener>Open Car Jam ↗</a></article>`,
+  );
+  $("local").onclick = () => {
+    triplet("Pass & play");
+    function next(log) {
+      board(log, true, next);
+      if (!replay(log).result)
+        $("status").textContent =
+          `Player ${1 + (log.length % 2)} to move · ${log.length % 2 ? "○" : "◆"}`;
+    }
+    next("");
+  };
+  for (const id of Object.keys(catalog)) {
+    if ($(id + "Mail")) {
+      $(id + "Mail").onclick = () => table(id, "", pack(random(32)));
+      $(id).onclick = () => table(id, "");
+    } else $(id).onclick = () => challenge(id, random(1)[0] + 1);
+  }
+  $("solo").onclick = () => solo(1);
+  $("mail").onclick = () => mail();
+  $("live").onclick = live;
+}
+function output(text, label = "Share result") {
+  $("send").innerHTML =
+    `<label for=out>${label}</label><textarea readonly id=out rows=3></textarea><div class=row><button id=copy>Copy</button>${navigator.share ? "<button id=share class=alt>Share…</button>" : ""}</div>`;
+  $("out").value = text;
+  $("copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      $("copy").textContent = "Copied";
+    } catch {
+      $("out").select();
+      fail("Copy the selected text manually.");
+    }
+  };
+  if ($("share"))
+    $("share").onclick = () => navigator.share({ text }).catch(() => {});
+}
+function link(fragment) {
+  return location.href.split("#")[0] + "#" + fragment;
+}
+function grid(n, draw, play) {
+  const el = $("grid");
+  el.style.gridTemplateColumns = `repeat(${n},1fr)`;
+  el.replaceChildren();
+  for (let i = 0; i < n * n; i++) {
+    const b = document.createElement("button");
+    draw(b, i);
+    b.setAttribute(
+      "aria-label",
+      `Row ${1 + Math.floor(i / n)}, column ${1 + (i % n)}: ${b.title || b.textContent || "empty"}`,
+    );
+    b.onclick = () => play(i);
+    el.append(b);
+  }
+}
+function solo(level) {
+  show(
+    `<div class=play><small>Solo / Junction ${level}</small><h2>Green Light</h2><p>Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.</p><div class=row><span id=status role=status></span><button id=reset class=alt>Restart</button></div><div id=grid></div><section id=send></section><button id=next hidden>Next junction →</button></div>`,
+  );
+  const n = level < 4 ? 3 : 4,
+    lights = Array(n * n).fill(true);
+  let moves = 0;
+  function flip(i) {
+    lights.forEach((v, j) => {
+      if (
+        Math.abs((i % n) - (j % n)) +
+          Math.abs(Math.floor(i / n) - Math.floor(j / n)) <=
+        1
+      )
+        lights[j] = !v;
+    });
+  }
+  const puzzles = [
+    [0, 4, 8],
+    [0, 2, 4, 7],
+    [1, 3, 5, 6, 8],
+    [0, 3, 6, 8, 14],
+    [1, 2, 7, 8, 10, 13],
+    [0, 4, 5, 7, 10, 12, 15],
+  ];
+  puzzles[level - 1].forEach(flip);
+  function render() {
+    const done = lights.every(Boolean);
+    $("status").textContent = (done ? "All green! · " : "") + moves + " moves";
+    grid(
+      n,
+      (b, i) => {
+        b.disabled = done;
+        b.className = lights[i] ? "lit" : "";
+        b.textContent = lights[i] ? "●" : "○";
+        b.title = lights[i] ? "green" : "off";
+      },
+      (i) => {
+        flip(i);
+        moves++;
+        render();
+      },
+    );
+    if (done) {
+      output(
+        `Green Light · Junction ${level} · ${moves} moves\nCan you beat it? ${link("solo" + level)}`,
+      );
+      $("next").hidden = false;
+    }
+  }
+  $("next").onclick = () => solo((level % puzzles.length) + 1);
+  $("reset").onclick = () => solo(level);
+  render();
+}
+
+// A transcript is the entire state. Replay before rendering, never trust a supplied board.
+function replay(log) {
+  if (typeof log !== "string" || !/^[0-9a-f]{0,16}$/.test(log)) throw Error();
+  const board = Array(16).fill("");
+  let result = "";
+  for (const [t, c] of [...log].entries()) {
+    const i = parseInt(c, 16);
+    if (board[i] || result) throw Error();
+    const mark = t % 2 ? "○" : "◆";
+    board[i] = mark;
+    for (let j = 0; j < 16; j++)
+      for (const [x, y] of [
+        [1, 0],
+        [0, 1],
+        [1, 1],
+        [-1, 1],
+      ]) {
+        const end = (j % 4) + 2 * x,
+          d = x + y * 4;
+        if (
+          end >= 0 &&
+          end < 4 &&
+          [j, j + d, j + 2 * d].every((k) => board[k] === mark)
+        )
+          result = mark + " wins!";
+      }
+  }
+  return { board, result: result || (log.length === 16 ? "Draw" : "") };
+}
+function triplet(mode) {
+  show(
+    `<div class=play><small>${mode}</small><h2>Triplet</h2><p>Make three in a row, including diagonals.</p><div id=status role=status></div><div id=grid></div><section id=send></section><div id=extra></div></div>`,
+  );
+}
+function board(log, allowed, play) {
+  const s = replay(log);
+  $("status").textContent =
+    s.result ||
+    (allowed
+      ? `Your turn · ${log.length % 2 ? "○" : "◆"}`
+      : "Waiting for your friend");
+  grid(
+    4,
+    (b, i) => {
+      b.textContent = s.board[i];
+      b.className = s.board[i] === "○" ? "blue" : "red";
+      b.disabled = !!(s.result || s.board[i] || !allowed);
+    },
+    (i) => play(log + i.toString(16)),
+  );
+}
+const enc = new TextEncoder(),
+  aad = enc.encode("ogs/triplet/t1");
+const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+function pack(bytes) {
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+}
+function unpack(text) {
+  const bytes = Uint8Array.from(
+    atob(text.replaceAll("-", "+").replaceAll("_", "/")),
+    (c) => c.charCodeAt(0),
+  );
+  if (pack(bytes) !== text) throw Error();
+  return bytes;
+}
+async function crypt(op, key, iv, data, protocol = "t1") {
+  const k = await crypto.subtle.importKey(
+    "raw",
+    unpack(key),
+    "AES-GCM",
+    false,
+    [op],
+  );
+  return new Uint8Array(
+    await crypto.subtle[op](
+      {
+        name: "AES-GCM",
+        iv,
+        additionalData: protocol === "t1" ? aad : enc.encode("ogs/table/g1"),
+      },
+      k,
+      data,
+    ),
+  );
+}
+function mail(log = "", key = pack(random(32))) {
+  const token = ++epoch;
+  triplet("By message · encrypted");
+  $("extra").innerHTML =
+    `<label for=key>Game key · save for every turn</label><input readonly id=key><p>Send this key once through a separate trusted channel. Anyone with it can read or make moves. Use only the latest link.</p>`;
+  $("key").value = key;
+  $("key").onclick = () => $("key").select();
+  function render() {
+    board(log, true, async (next) => {
+      board(next, false);
+      try {
+        const iv = random(12),
+          data = await crypt("encrypt", key, iv, enc.encode(next));
+        if (token === epoch)
+          output(link("t1." + pack([...iv, ...data])), "Send this turn link");
+      } catch {
+        if (token === epoch) {
+          fail("Encryption failed. Use HTTPS or localhost.");
+          render();
+        }
+      }
+    });
+  }
+  render();
+}
+function unlock(f) {
+  const generic = f.startsWith("g1.");
+  const token = epoch;
+  show(
+    `<div class=play><small>Encrypted turn</small><h2>${generic ? "Open game" : "Triplet"}</h2><p>Ask your friend for the game key separately. Only open the latest turn.</p><label for=key>Game key</label><input id=key type=password autocomplete=off maxlength=43><button id=unlock>Open turn</button></div>`,
+  );
+  $("unlock").onclick = async () => {
+    try {
+      const key = $("key").value.trim();
+      if (key.length !== 43 || f.length > (generic ? 740 : 62)) throw Error();
+      const bytes = unpack(f.slice(3));
+      const log = new TextDecoder().decode(
+        await crypt(
+          "decrypt",
+          key,
+          bytes.slice(0, 12),
+          bytes.slice(12),
+          generic ? "g1" : "t1",
+        ),
+      );
+      if (generic) {
+        const m = /^(race|dice):([0-6]+)$/.exec(log);
+        if (!m) throw Error();
+        match(m[1], m[2]);
+        if (token === epoch) table(m[1], m[2], key);
+        return;
+      }
+      if (!log) throw Error();
+      replay(log);
+      if (token === epoch) mail(log, key);
+    } catch {
+      if (token === epoch)
+        fail("Cannot open this turn. Check the key and link.");
+    }
+  };
+}
+function live() {
+  clear();
+  const token = epoch;
+  show(
+    `<div class=play><small>Live nearby · WebRTC</small><h2>Triplet</h2><p>Stay on this page. One player creates an invite. The other pastes it below and sends back the answer. Use a trusted chat: codes may reveal network addresses.</p><button id=host>Create invite</button><section id=send></section><label id=prompt for=signal>Or paste an invite</label><textarea id=signal maxlength=16000></textarea><button id=apply>Join game</button><p>No relay. If the connection fails, try By message instead.</p></div>`,
+  );
+  let host = false,
+    log = "";
+  function stop() {
+    if (epoch !== token) return;
+    clear();
+    show(
+      "<h2>Connection ended</h2><p>Return to the shelf to try a new invite or play by message.</p>",
+    );
+  }
+  function connect() {
+    const peer = (pc = new RTCPeerConnection({ iceServers: [] }));
+    peer.onconnectionstatechange = () => {
+      if (["failed", "closed", "disconnected"].includes(peer.connectionState))
+        stop();
+    };
+    return peer;
+  }
+  function listen(dc) {
+    if (channel || dc.label !== "triplet1") {
+      dc.close();
+      return;
+    }
+    channel = dc;
+    function draw() {
+      board(log, log.length % 2 === (host ? 0 : 1), (next) => {
+        try {
+          dc.send(next);
+          log = next;
+          draw();
+        } catch {
+          stop();
+        }
+      });
+    }
+    dc.onopen = () => {
+      if (epoch === token) {
+        triplet("Live nearby · connected");
+        draw();
+      }
+    };
+    dc.onclose = dc.onerror = stop;
+    dc.onmessage = (e) => {
+      if (epoch !== token) return;
+      try {
+        if (
+          typeof e.data !== "string" ||
+          e.data.length !== log.length + 1 ||
+          !e.data.startsWith(log) ||
+          log.length % 2 === (host ? 0 : 1)
+        )
+          throw Error();
+        replay(e.data);
+        log = e.data;
+        draw();
+      } catch {
+        stop();
+      }
+    };
+  }
+  async function publish(peer) {
+    await peer.setLocalDescription(
+      await (host ? peer.createOffer() : peer.createAnswer()),
+    );
+    if (peer.iceGatheringState !== "complete")
+      await new Promise((resolve) => {
+        peer.onicegatheringstatechange = () => {
+          if (peer.iceGatheringState === "complete") resolve();
+        };
+        setTimeout(resolve, 2500);
+      });
+    if (epoch !== token || !$("signal")) return;
+    output(
+      pack(enc.encode(peer.localDescription.sdp)),
+      host ? "Send invite" : "Send answer",
+    );
+    $("signal").value = "";
+    if (host) {
+      $("prompt").textContent = "Paste their answer";
+      $("apply").textContent = "Connect";
+      $("apply").disabled = false;
+    } else {
+      $("signal").hidden = $("prompt").hidden = $("apply").hidden = true;
+    }
+  }
+  function busy() {
+    $("host").disabled = $("apply").disabled = true;
+  }
+  $("host").onclick = async () => {
+    busy();
+    host = true;
+    try {
+      const peer = connect();
+      listen(peer.createDataChannel("triplet1"));
+      await publish(peer);
+    } catch {
+      stop();
+    }
+  };
+  $("apply").onclick = async () => {
+    const code = $("signal").value.trim();
+    if (!code) return fail("Paste a connection code first.");
+    busy();
+    try {
+      const sdp = new TextDecoder().decode(unpack(code));
+      if (!sdp.includes("m=application ") || /\nm=(audio|video)/.test(sdp))
+        throw Error();
+      const peer = host ? pc : connect();
+      if (!host) peer.ondatachannel = (e) => listen(e.channel);
+      await peer.setRemoteDescription({
+        type: host ? "answer" : "offer",
+        sdp,
+      });
+      if (!host) await publish(peer);
+      else if (epoch === token && $("apply"))
+        $("apply").textContent = "Connecting…";
+    } catch {
+      stop();
+    }
+  };
+}
+function route() {
+  clear();
+  const f = location.hash.slice(1);
+  if (/^solo[1-6]$/.test(f)) solo(+f.at(-1));
+  else if (/^[tg]1\./.test(f)) unlock(f);
+  else if (
+    /^(trail|sonar|digits|words|draft)-[1-9]\d{0,2}$/.test(f) &&
+    +f.split("-")[1] <= 256
+  )
+    challenge(f.split("-")[0], +f.split("-")[1]);
+  else shelf();
+}
+window.onhashchange = route;
+route();

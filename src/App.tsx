@@ -1,0 +1,128 @@
+import { useState } from "react";
+import { match, jumps, points } from "./engine/games";
+const roll = () => Math.floor(Math.random() * 6) + 1;
+const rows = [
+  "Evens · sum",
+  "Odds · sum",
+  "Three alike · sum",
+  "All different · 25",
+  "Five alike · 40",
+  "Free choice · sum",
+];
+export function Table({
+  kind,
+  log,
+  play,
+}: {
+  kind: "race" | "dice";
+  log: string;
+  play?: (s: string) => void;
+}) {
+  const { totals, cards, turn, done } = match(kind, log),
+    p = turn % 2;
+  const [dice, setDice] = useState<number[]>([]),
+    [held, setHeld] = useState<boolean[]>([]),
+    [rolls, setRolls] = useState(0);
+  const active = !done && !!play;
+  return (
+    <>
+      <div>
+        ◆ P1: {totals[0]}　 ○ P2: {totals[1]}
+      </div>
+      <div role="status" id="status">
+        {done ? (
+          <span id="winner">
+            {totals[0] === totals[1]
+              ? "Draw"
+              : `Player ${totals[0] > totals[1] ? 1 : 2} wins!`}
+          </span>
+        ) : active ? (
+          `Player ${p + 1} to move`
+        ) : (
+          "Waiting for a reply"
+        )}
+      </div>
+      {kind === "race" ? (
+        <>
+          {log && `Last roll: ${log.at(-1)}`}
+          <div className="track">
+            {Array.from({ length: 36 }, (_, i) => {
+              const row = 5 - Math.floor(i / 6),
+                n = row * 6 + (row % 2 ? 6 - (i % 6) : (i % 6) + 1),
+                jump = jumps[n];
+              return (
+                <div key={n} className={!jump ? "" : jump > n ? "up" : "down"}>
+                  {n}
+                  {jump ? (jump > n ? "↑" : "↓") + jump : ""}
+                  <b>
+                    {totals[0] === n ? "◆" : ""}
+                    {totals[1] === n ? "○" : ""}
+                  </b>
+                </div>
+              );
+            })}
+          </div>
+          {active && (
+            <button id="roll" onClick={() => play?.(log + roll())}>
+              Roll die
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          {log && <p>Last hand: {log.slice(-5).split("").join(" · ")}</p>}
+          {active && (
+            <>
+              <div className="dice">
+                {dice.map((v, i) => (
+                  <button
+                    key={i}
+                    id={"die" + i}
+                    aria-pressed={!!held[i]}
+                    className={held[i] ? "" : "alt"}
+                    onClick={() => {
+                      const next = [...held];
+                      next[i] = !next[i];
+                      setHeld(next);
+                    }}
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+              <button
+                id="roll"
+                disabled={rolls === 3}
+                onClick={() => {
+                  setDice(
+                    Array.from({ length: 5 }, (_, i) =>
+                      held[i] ? dice[i] : roll(),
+                    ),
+                  );
+                  setRolls(rolls + 1);
+                }}
+              >
+                {rolls ? `Reroll · ${3 - rolls} left` : "Roll five"}
+              </button>
+            </>
+          )}
+          <div className="scores">
+            {rows.map((r, i) => (
+              <button
+                key={i}
+                id={"score" + i}
+                disabled={!active || !rolls || i in cards[p]}
+                onClick={() => play?.(log + i + dice.join(""))}
+              >
+                {r}　{cards[0][i] ?? "–"} / {cards[1][i] ?? "–"}{" "}
+                {active && rolls > 0 && !(i in cards[p])
+                  ? " → " + points(dice)[i]
+                  : ""}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
