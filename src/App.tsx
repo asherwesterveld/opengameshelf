@@ -11,15 +11,20 @@ const rows = [
 ];
 export function Table({
   kind,
+  seats = 2,
   log,
   play,
 }: {
+  seats?: number;
   kind: "race" | "dice";
   log: string;
   play?: (s: string) => void;
 }) {
-  const { totals, cards, turn, done } = match(kind, log),
-    p = turn % 2;
+  const { totals, cards, turn, done } = match(kind, log, seats),
+    p = turn % seats;
+  const symbols = ["◆", "○", "▲", "■"];
+  const best = Math.max(...totals);
+  const leaders = totals.flatMap((v, i) => (v === best ? [i + 1] : []));
   const [dice, setDice] = useState<number[]>([]),
     [held, setHeld] = useState<boolean[]>([]),
     [rolls, setRolls] = useState(0);
@@ -27,14 +32,14 @@ export function Table({
   return (
     <>
       <div>
-        ◆ P1: {totals[0]}　 ○ P2: {totals[1]}
+        {totals.map((v, i) => `${symbols[i]} P${i + 1}: ${v}`).join(" · ")}
       </div>
       <div role="status" id="status">
         {done ? (
           <span id="winner">
-            {totals[0] === totals[1]
-              ? "Draw"
-              : `Player ${totals[0] > totals[1] ? 1 : 2} wins!`}
+            {leaders.length > 1
+              ? "Draw · players " + leaders.join(", ")
+              : `Player ${leaders[0]} wins!`}
           </span>
         ) : active ? (
           `Player ${p + 1} to move`
@@ -55,8 +60,7 @@ export function Table({
                   {n}
                   {jump ? (jump > n ? "↑" : "↓") + jump : ""}
                   <b>
-                    {totals[0] === n ? "◆" : ""}
-                    {totals[1] === n ? "○" : ""}
+                    {totals.map((v, i) => (v === n ? symbols[i] : "")).join("")}
                   </b>
                 </div>
               );
@@ -114,7 +118,7 @@ export function Table({
                 disabled={!active || !rolls || i in cards[p]}
                 onClick={() => play?.(log + i + dice.join(""))}
               >
-                {r}　{cards[0][i] ?? "–"} / {cards[1][i] ?? "–"}{" "}
+                {r}　{cards.map((c) => c[i] ?? "–").join(" / ")}{" "}
                 {active && rolls > 0 && !(i in cards[p])
                   ? " → " + points(dice)[i]
                   : ""}

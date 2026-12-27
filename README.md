@@ -1,37 +1,38 @@
 # Open Game Shelf
 
-Car Jam foundation: React, TypeScript, Vite, Vitest and a standalone PWA. No account or game backend. Run `npm ci`, `npm test`, `npm run build`, `npm run preview`. Serve `dist/` at an HTTPS origin root. Offline cache is for the built shell, not match recovery. `node portable.mjs` after building produces a single-file demo. Local links point to a file, not a public site.
+Account-free games for the web, installable PWA and [native projects](MOBILE.md). No game service or relay. Use Node 22+, `npm ci`, `npm test`, `npm run build`, `npm run preview`. Publish `dist/` at the root of an HTTPS origin. After the first online install the service worker caches the shelf, Car Jam and its puzzle database. Offline availability does not save every match. `node portable.mjs` after building produces an optional single-file shelf demo, not the installable build; it links out for Car Jam.
 
-Triplet, Snakes & Ladders and High Five support two-player pass-and-play and encrypted turns. Only Triplet also supports live connections. Dice rolls are friendly play, not verified. The race ends after 512 rolls if neither reaches 36, highest position wins. `#g1.` uses the same encryption as Triplet with `ogs/table/g1` and a game-prefixed move log. Echo Fleet, Mine Trail, Word Compass, Dial Lock and Twelve offer solo challenges with shareable seeds. New rules are under `src/engine`, React table in `src/App.tsx`, DOM game views and transport in `src/shelf.js`.
+| Game | Solo | Pass & play | Encrypted links | Live nearby |
+| --- | --- | --- | --- | --- |
+| Car Jam, Green Light, Echo Fleet, Mine Trail, Word Compass, Dial Lock, Twelve | Yes | — | — | — |
+| Triplet, Tide Vault | — | 2 | 2 | 2 |
+| Snakes & Ladders, High Five | — | 2–4 | 2–4 | 2 |
 
- Car Jam is currently an external companion, not vendored.
+Car Jam includes a slide puzzle, generator, share codes, QR cards and a print studio at `/carjam.html?mode=print`. Solo challenges have shareable links; scores are self-reported. High Five is an original six-category dice game. The 36-space race ends after 512 rolls if nobody finishes; highest position wins.
 
-- Green Light: solve a junction and share the score and challenge link. Scores are self-reported.
-- Triplet by message: make a move, save the random game key, send it once via a separate trusted channel, then send the turn link in chat. Open the newest link, enter the same key, play and return the next link. Send the last link too so your friend sees the result. Losing the key loses the game. For local tests on different paths transfer the `#` fragment onto the other copy.
-- Triplet live: keep both tabs open. Exchange an invite and answer using trusted chat. Uses a WebRTC data channel without STUN, TURN or a signaling service. Try on one LAN; some browsers and networks prevent direct connections. No reconnect or background delivery.
+## Playing with friends
+
+- **By message:** send the key once via a separate trusted channel. Send each new link to the next player in seat order. Everyone needs the same key. Send the last link to everyone. No accounts, key recovery, or background delivery.
+- **Live nearby:** both players open the same game on the same network. Exchange an invite and answer over trusted chat. Keep both pages open. Manual WebRTC signaling can expose network addresses; there is no STUN, TURN or reconnect. Some networks block direct connections.
+- **Tide Vault:** spend six pearls over three hidden bidding rounds. Both players lock bids before opening. Pass the phone face down between players. For message play each player must return to the same browser profile and origin; clearing storage loses the private bid. Send a link after each lock and reveal. Use a browser from start to finish for link games; native deep links are not configured.
 
 ## Trust boundary
 
-`#t1.` carries base64url of a random 12-byte IV followed by Web Crypto AES-256-GCM ciphertext and tag, with `ogs/triplet/t1` as associated data. Plaintext is a sequence of hexadecimal cell indices. Both transports replay moves locally. The shared key is not part of the URL. The app does not persist it. Trust the page origin and anyone with the key. A participant can fork or replay a game. No player authentication, private boards, or cheat prevention. Do not use for stakes. Hidden-information games need separate design and review.
+Use trusted devices and a trusted site. Message links carry a random IV and AES-256-GCM encrypted history in the fragment. The shared key is separate. `#t1.` is Triplet; `#g1.` carries the race or dice game, optional player count and moves. `#d1.` carries Tide Vault commitments and reveals. Pending mail bids and a per-match receipt are kept in that browser's local storage, accessible to anyone with access to the profile or page scripts. Other players see a salted SHA-256 commitment until reveal. This is friendly play, not protection against abandonment, dishonest rolls, forged messages by key holders or conflicting histories. Never use for stakes.
 
-## Browser smoke test
+## Browser checks
 
-With the production preview running on 127.0.0.1:4173 and Chromium installed:
+With the production preview running at `127.0.0.1:4173` and Chromium installed:
 
 ```sh
 npm install --no-save --ignore-scripts playwright-core@1.66.1
-CHROME="$(command -v chromium)" node smoke.cjs
+export CHROME="$(command -v chromium)" CHROMIUM="$(command -v chromium)"
+export CARJAM_ORIGIN=http://127.0.0.1:4173
+for test in smoke.cjs tables-smoke.cjs duel-smoke.cjs carjam-smoke.cjs offline-smoke.cjs; do node "$test" || exit 1; done
 ```
 
-Exercises a mobile-width solo solve, wrong key and altered link rejection, an encrypted round trip and a live win across isolated Chromium contexts. This does not verify connectivity between physical devices.
+Isolated browser contexts are not separate devices. Physical QR scanning, printing, WebRTC across networks and native installs require separate device tests.
 
 ## License
 
-Open Game Shelf is free software. You may redistribute and modify it under the
-[GNU General Public License](LICENSE) as published by the Free Software Foundation,
-either version 3 or (at your option) any later version (`GPL-3.0-or-later`).
-It comes without warranty, including implied warranties of merchantability or
-fitness for a particular purpose.
-
-The Car Jam foundation retains its [MIT license and copyright notice](NOTICE-CarJam.txt).
-Other third-party components retain their respective licenses.
+Open Game Shelf, including Asher Westerveld's [integrated Car Jam work](NOTICE-CarJam.txt), is free software. You may redistribute and modify it under the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 or (at your option) any later version (`GPL-3.0-or-later`). It comes without warranty, including implied warranties of merchantability or fitness for a particular purpose. Third-party components retain their respective licenses.

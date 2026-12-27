@@ -4,7 +4,7 @@ function panel(id, mode) {
     `<div class=play><small>${mode}</small><h2>${title}</h2><p>${desc}</p><div id=panel></div><section id=send></section><div id=extra></div></div>`,
   );
 }
-function table(id, log, key) {
+function table(id, log, key, seats = 2) {
   const token = ++epoch;
   panel(id, key ? "By message · encrypted" : "Pass & play");
   root = createRoot($("panel"));
@@ -16,17 +16,34 @@ function table(id, log, key) {
   }
   function draw(history, play) {
     root.render(
-      createElement(Table, { key: history, kind: id, log: history, play }),
+      createElement(Table, {
+        key: history,
+        kind: id,
+        log: history,
+        seats,
+        play,
+      }),
     );
   }
   function next(history) {
     if (!key) return draw(history, next);
     draw(history);
     const iv = random(12);
-    crypt("encrypt", key, iv, enc.encode(id + ":" + history), "g1")
+    crypt(
+      "encrypt",
+      key,
+      iv,
+      enc.encode(id + (seats === 2 ? "" : seats) + ":" + history),
+      "g1",
+    )
       .then((data) => {
         if (epoch === token)
-          output(link("g1." + pack([...iv, ...data])), "Send this turn link");
+          output(
+            link("g1." + pack([...iv, ...data])),
+            match(id, history, seats).done
+              ? "Share final result"
+              : `Send to player ${1 + (match(id, history, seats).turn % seats)}`,
+          );
       })
       .catch(() => {
         if (epoch === token) {
@@ -191,6 +208,12 @@ function challenge(id, seed) {
 }
 import { createRoot } from "react-dom/client";
 import { createElement } from "react";
+import Duel from "./duel/Duel";
+function duel(mode, props = {}) {
+  show("<div class=play id=duelPanel></div>");
+  root = createRoot($("duelPanel"));
+  root.render(createElement(Duel, { mode, ...props }));
+}
 import { Table } from "./App";
 import { sonar, trail, draft, hints, match } from "./engine/games";
 let root;
@@ -202,7 +225,7 @@ const catalog = {
   ],
   dice: [
     "High Five",
-    "Roll up to three times. Tap dice to hold them, then bank one row each turn. Scores show P1 / P2.",
+    "Roll up to three times. Tap dice to hold them, then bank one row each turn. Scores follow seat order.",
     "⚄ ⚁",
   ],
   sonar: [
@@ -249,7 +272,18 @@ function fail(s) {
 }
 function clear() {
   epoch++;
-  if (pc) pc.close();
+  if (channel) {
+    channel.onclose =
+      channel.onmessage =
+      channel.onerror =
+      channel.onopen =
+        null;
+    channel.close();
+  }
+  if (pc) {
+    pc.ondatachannel = pc.onconnectionstatechange = null;
+    pc.close();
+  }
   pc = channel = null;
 }
 function home() {
@@ -265,17 +299,24 @@ function art(duo) {
 }
 function shelf() {
   show(
-    `<h1>Pick a game.</h1><p>Play on your own, pass a turn in chat, or meet on the same network.</p><div class=shelf><article>${art(false)}<small>01 / Solo puzzle</small><h2>Green Light</h2><p>Light up the whole junction. Send your score and challenge a friend.</p><button id=solo>Play solo →</button></article><article>${art(true)}<small>02 / Two players</small><h2>Triplet</h2><p>Claim three in a row on a four-by-four board. Diagonals count.</p><div class=row><button id=local>Pass & play</button><button id=mail>By message</button><button id=live class=alt>Live nearby</button></div></article>${Object.entries(
+    `<h1>Pick a game.</h1><p>Play on your own, pass a turn in chat, or meet on the same network.</p><div class=shelf><article>${art(false)}<small>01 / Solo puzzle</small><h2>Green Light</h2><p>Light up the whole junction. Send your score and challenge a friend.</p><button id=solo>Play solo →</button></article><article>${art(true)}<small>02 / Two players</small><h2>Triplet</h2><p>Claim three in a row on a four-by-four board. Diagonals count.</p><div class=row><button id=local>Pass & play</button><button id=mail>By message</button><button id=live class=alt>Live nearby</button></div></article><article><small>Two players · Hidden moves</small><div class=stamp>◇ ◆</div><h2>Tide Vault</h2><p>Choose in secret. Reveal once both players have locked in.</p><div class=row><button id=duel>Pass & play</button><button id=duelMail class=alt>By message</button><button id=duelLive class=alt>Live nearby</button></div></article>${Object.entries(
       catalog,
     )
       .map(
         ([id, [name, desc, icon]]) =>
-          `<article><small>${["dice", "race"].includes(id) ? "Two players" : "Solo challenge"}</small><div class=stamp>${icon}</div><h2>${name}</h2><p>${desc}</p><div class=row><button id=${id}>${["dice", "race"].includes(id) ? "Pass & play" : "Play solo →"}</button>${["dice", "race"].includes(id) ? `<button class=alt id=${id}Mail>By message</button>` : ""}</div></article>`,
+          `<article><small>${["dice", "race"].includes(id) ? "2–4 players" : "Solo challenge"}</small><div class=stamp>${icon}</div><h2>${name}</h2><p>${desc}</p>${["dice", "race"].includes(id) ? `<label>Players <select id=${id}Seats><option>2</option><option>3</option><option>4</option></select></label>` : ""}<div class=row><button id=${id}>${["dice", "race"].includes(id) ? "Pass & play" : "Play solo →"}</button>${["dice", "race"].includes(id) ? `<button class=alt id=${id}Mail>By message</button><button class=alt id=${id}Live>Live nearby</button>` : ""}</div></article>`,
       )
       .join(
         "",
-      )}</div><article class="car row"><div><small>03 / Solo · Companion site</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="https://carjam.asherwesterveld.com" target=_blank rel=noopener>Open Car Jam ↗</a></article>`,
+      )}</div><article class="car row"><div><small>Solo · Puzzle studio</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="${location.protocol === "file:" ? "https://carjam.asherwesterveld.com/" : "/carjam.html"}">Open Car Jam →</a></article>`,
   );
+  $("duel").onclick = () => duel("local");
+  $("duelMail").onclick = () => duel("mail", { fragment: "" });
+  if (native) {
+    $("duelMail").disabled = true;
+    $("duelMail").textContent = "Message play requires a browser";
+  }
+  $("duelLive").onclick = () => live("duel");
   $("local").onclick = () => {
     triplet("Pass & play");
     function next(log) {
@@ -288,13 +329,18 @@ function shelf() {
   };
   for (const id of Object.keys(catalog)) {
     if ($(id + "Mail")) {
-      $(id + "Mail").onclick = () => table(id, "", pack(random(32)));
-      $(id).onclick = () => table(id, "");
+      $(id + "Live").onclick = () => live(id);
+      $(id + "Seats").onchange = () => {
+        $(id + "Live").hidden = $(id + "Seats").value !== "2";
+      };
+      $(id + "Mail").onclick = () =>
+        table(id, "", pack(random(32)), +$(id + "Seats").value);
+      $(id).onclick = () => table(id, "", null, +$(id + "Seats").value);
     } else $(id).onclick = () => challenge(id, random(1)[0] + 1);
   }
   $("solo").onclick = () => solo(1);
   $("mail").onclick = () => mail();
-  $("live").onclick = live;
+  $("live").onclick = () => live("triplet");
 }
 function output(text, label = "Share result") {
   $("send").innerHTML =
@@ -312,8 +358,9 @@ function output(text, label = "Share result") {
   if ($("share"))
     $("share").onclick = () => navigator.share({ text }).catch(() => {});
 }
+import {native, shareBase} from './platform';
 function link(fragment) {
-  return location.href.split("#")[0] + "#" + fragment;
+  return shareBase() + "#" + fragment;
 }
 function grid(n, draw, play) {
   const el = $("grid");
@@ -519,10 +566,11 @@ function unlock(f) {
         ),
       );
       if (generic) {
-        const m = /^(race|dice):([0-6]+)$/.exec(log);
+        const m = /^(race|dice)([34]?):([0-6]+)$/.exec(log);
         if (!m) throw Error();
-        match(m[1], m[2]);
-        if (token === epoch) table(m[1], m[2], key);
+        const seats = Number(m[2] || 2);
+        match(m[1], m[3], seats);
+        if (token === epoch) table(m[1], m[3], key, seats);
         return;
       }
       if (!log) throw Error();
@@ -534,11 +582,19 @@ function unlock(f) {
     }
   };
 }
-function live() {
+function live(id) {
+  const classic = id === "triplet";
+  const label = id + "1";
+  const title = classic
+    ? "Triplet"
+    : id === "duel"
+      ? "Tide Vault"
+      : catalog[id][0];
+  const step = id === "dice" ? 6 : 1;
   clear();
   const token = epoch;
   show(
-    `<div class=play><small>Live nearby · WebRTC</small><h2>Triplet</h2><p>Stay on this page. One player creates an invite. The other pastes it below and sends back the answer. Use a trusted chat: codes may reveal network addresses.</p><button id=host>Create invite</button><section id=send></section><label id=prompt for=signal>Or paste an invite</label><textarea id=signal maxlength=16000></textarea><button id=apply>Join game</button><p>No relay. If the connection fails, try By message instead.</p></div>`,
+    `<div class=play><small>Live nearby · WebRTC · Two players</small><h2>${title}</h2><p>Stay on this page. One player creates an invite. The other pastes it below and sends back the answer. Use a trusted chat: codes may reveal network addresses.</p><button id=host>Create invite</button><section id=send></section><label id=prompt for=signal>Or paste an invite</label><textarea id=signal maxlength=16000></textarea><button id=apply>Join game</button><p>No relay. If the connection fails, try By message instead.</p></div>`,
   );
   let host = false,
     log = "";
@@ -558,41 +614,65 @@ function live() {
     return peer;
   }
   function listen(dc) {
-    if (channel || dc.label !== "triplet1") {
+    if (epoch !== token || channel || dc.label !== label) {
       dc.close();
       return;
     }
     channel = dc;
+    const myTurn = () => (log.length / step) % 2 === (host ? 0 : 1);
+    function validate(next, local) {
+      if (
+        epoch !== token ||
+        typeof next !== "string" ||
+        next.length !== log.length + step ||
+        !next.startsWith(log) ||
+        myTurn() !== local
+      )
+        throw Error();
+      if (classic) replay(next);
+      else match(id, next);
+    }
+    function send(next) {
+      try {
+        validate(next, true);
+        dc.send(next);
+        log = next;
+        draw();
+      } catch {
+        stop();
+      }
+    }
     function draw() {
-      board(log, log.length % 2 === (host ? 0 : 1), (next) => {
-        try {
-          dc.send(next);
-          log = next;
-          draw();
-        } catch {
-          stop();
-        }
-      });
+      if (classic) board(log, myTurn(), send);
+      else
+        root.render(
+          createElement(Table, {
+            key: log,
+            kind: id,
+            log,
+            play: myTurn() ? send : undefined,
+          }),
+        );
     }
     dc.onopen = () => {
-      if (epoch === token) {
-        triplet("Live nearby · connected");
-        draw();
+      if (epoch !== token) return;
+      if (id === "duel") {
+        dc.onmessage = null;
+        duel("live", { host, channel: dc });
+        return;
       }
+      if (classic) triplet("Live nearby · connected");
+      else {
+        panel(id, "Live nearby · connected");
+        root = createRoot($("panel"));
+      }
+      draw();
     };
     dc.onclose = dc.onerror = stop;
-    dc.onmessage = (e) => {
-      if (epoch !== token) return;
+    dc.onmessage = ({ data }) => {
       try {
-        if (
-          typeof e.data !== "string" ||
-          e.data.length !== log.length + 1 ||
-          !e.data.startsWith(log) ||
-          log.length % 2 === (host ? 0 : 1)
-        )
-          throw Error();
-        replay(e.data);
-        log = e.data;
+        validate(data, false);
+        log = data;
         draw();
       } catch {
         stop();
@@ -632,7 +712,7 @@ function live() {
     host = true;
     try {
       const peer = connect();
-      listen(peer.createDataChannel("triplet1"));
+      listen(peer.createDataChannel(label));
       await publish(peer);
     } catch {
       stop();
@@ -663,7 +743,8 @@ function live() {
 function route() {
   clear();
   const f = location.hash.slice(1);
-  if (/^solo[1-6]$/.test(f)) solo(+f.at(-1));
+  if (f.startsWith("d1.")) duel("mail", { fragment: f });
+  else if (/^solo[1-6]$/.test(f)) solo(+f.at(-1));
   else if (/^[tg]1\./.test(f)) unlock(f);
   else if (
     /^(trail|sonar|digits|words|draft)-[1-9]\d{0,2}$/.test(f) &&

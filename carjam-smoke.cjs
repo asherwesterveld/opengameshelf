@@ -1,0 +1,92 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+
+const origin = process.env.CARJAM_ORIGIN || 'http://127.0.0.1:4291';
+const entry = `${origin}/carjam.html`;
+
+async function main() {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/run/current-system/sw/bin/chromium', args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    const unexpectedOrigins = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/*', route => {
+      if (new URL(route.request().url()).origin === origin) return route.continue();
+      unexpectedOrigins.push(route.request().url());
+      return route.abort();
+    });
+    const db = page.waitForResponse(r => r.url() === `${origin}/db/index.json`, { timeout: 10000 });
+    // Capture the promise now so that an earlier assertion cannot produce an unhandled rejection.
+    db.catch(() => {});
+    const response = await page.goto(entry);
+    assert.equal(response.status(), 200, 'Car Jam must be a real HTML entry');
+    const home = page.getByRole('link', { name: 'Open Game Shelf' });
+    await home.waitFor({ timeout: 5000 });
+    assert.equal(await home.getAttribute('href'), '/');
+    assert.equal((await db).ok(), true);
+    await page.getByRole('button', { name: 'New Game', exact: true }).waitFor();
+    await page.waitForURL(url => url.pathname === '/carjam.html' && !!url.searchParams.get('code'));
+    await page.getByRole('button', { name: 'About Car Jam and credits' }).click();
+    const guide = page.getByRole('link', { name: /Read the 51-Move & Print Guide/ });
+    assert.equal(await guide.getAttribute('href'), '/carjam/guide.html');
+    await guide.click();
+    await page.waitForURL(`${origin}/carjam/guide.html`);
+    await page.getByRole('link', { name: 'Play Online', exact: true }).click();
+    await page.waitForURL(url => url.pathname === '/carjam.html');
+    await page.getByRole('button', { name: 'New Game', exact: true }).waitFor();
+
+    await page.getByRole('button', { name: 'Bulk & Print', exact: true }).click();
+    await page.waitForURL(url => url.pathname === '/carjam.html' && url.searchParams.get('mode') === 'print');
+    await page.goto(`${entry}?mode=print&exact=1&count=1`);
+    const print = page.getByRole('button', { name: /Print \(2 pg\)/ });
+    const requestedTier = page.waitForResponse(r => r.url() === `${origin}/db/m01.bin` && r.ok());
+    await page.getByRole('button', { name: 'Generate New Deck (1)', exact: true }).click();
+    await requestedTier;
+    await print.waitFor();
+    assert.equal(await print.isEnabled(), true);
+    await page.evaluate(() => {
+      window.print = () => { window.printInvokedWith = document.querySelectorAll('.print-page').length; };
+    });
+    await print.click();
+    assert.equal(await page.evaluate(() => window.printInvokedWith), 2);
+    await page.emulateMedia({ media: 'print' });
+    const printSheets = page.locator('.print-page');
+    assert.equal(await printSheets.count(), 2);
+    await printSheets.last().waitFor();
+    const printedQr = printSheets.first().getByRole('img', { name: /^QR code for / });
+    await printedQr.waitFor();
+    const puzzle = (await printedQr.getAttribute('aria-label')).replace('QR code for ', '');
+    const puzzleUrl = new URL(puzzle);
+    assert.equal(puzzleUrl.origin + puzzleUrl.pathname, entry);
+    assert.match(puzzleUrl.search, /^\?code=[A-Z0-9-]+$/);
+    await page.emulateMedia({ media: 'screen' });
+
+    const other = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    other.setDefaultTimeout(10000);
+    other.on('pageerror', error => errors.push(error.message));
+    await other.goto(puzzle);
+    await other.getByRole('button', { name: 'Share / QR' }).click();
+    await other.getByRole('img', { name: `QR code for ${puzzle}`, exact: true }).waitFor();
+    await other.getByRole('button', { name: 'Close share modal' }).click();
+    const car = other.locator('.rh-vehicle-interactive');
+    await car.waitFor();
+    const bounds = await car.boundingBox();
+    const board = await other.getByRole('img', { name: 'Rush Hour 6 by 6 puzzle board' }).boundingBox();
+    const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    await other.mouse.move(center.x, center.y);
+    await other.mouse.down();
+    await other.mouse.move(center.x + board.width * 176 / 292, center.y, { steps: 6 });
+    await other.mouse.up();
+    await other.getByRole('dialog', { name: 'Puzzle solved' }).waitFor();
+    assert.equal(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    assert.deepEqual(errors, []);
+    assert.deepEqual(unexpectedOrigins, []);
+    console.log('Car Jam browser smoke passed');
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -3,3 +3,11 @@ dist
 .DS_Store
 *.local
 *.tsbuildinfo
+
+# Native local SDK configuration, credentials, and archives
+/android/.idea/
+/android/app/google-services.json
+*.jks
+*.keystore
+*.ipa
+*.xcarchive/

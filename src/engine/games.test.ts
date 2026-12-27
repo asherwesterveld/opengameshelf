@@ -53,3 +53,23 @@ test("dice scores and alternating transcripts reject reused categories", () => {
   assert.throws(() => games.match("dice", "011111022222033333"));
   assert.equal(games.match("race", "34").totals[0], 14);
 });
+test("race rotates 2–4 seats, validates counts, and stops on exact win", () => {
+  assert.deepEqual(games.match("race", "3412", 4).totals, [14, 4, 1, 2]);
+  for (const seats of [1, 2.5, 5, NaN])
+    assert.throws(() => games.match("race", "", seats));
+  const finish = "611611611411";
+  assert.equal(games.match("race", finish.slice(0, -2), 3).done, true);
+  assert.throws(() => games.match("race", finish, 3));
+});
+test("each seat uses every dice category once", () => {
+  for (const seats of [2, 3, 4]) {
+    const log = Array.from({ length: 6 }, (_, i) =>
+      (i + "12345").repeat(seats),
+    ).join("");
+    const end = games.match("dice", log, seats);
+    assert(end.done);
+    assert.equal(end.turn, seats * 6);
+    assert.equal(end.cards.length, seats);
+    assert.throws(() => games.match("dice", log + "011111", seats));
+  }
+});

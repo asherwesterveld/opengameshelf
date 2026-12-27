@@ -107,7 +107,9 @@ export function points(d: number[]) {
     sum(d),
   ];
 }
-export function match(kind: "race" | "dice", log: string) {
+export function match(kind: "race" | "dice", log: string, seats = 2) {
+  if (!Number.isInteger(seats) || seats < 2 || seats > 4)
+    throw Error("Invalid player count");
   const size = kind === "race" ? 1 : 6;
   if (
     typeof log !== "string" ||
@@ -116,14 +118,14 @@ export function match(kind: "race" | "dice", log: string) {
     /[^0-6]/.test(log)
   )
     throw Error();
-  const totals = [0, 0],
-    cards: Record<number, number>[] = [{}, {}];
+  const totals: number[] = Array(seats).fill(0),
+    cards: Record<number, number>[] = Array.from({ length: seats }, () => ({}));
   let done = false,
     turn = 0;
   for (let i = 0; i < log.length; i += size) {
     if (done) throw Error();
     const n = +log[i],
-      p = turn++ % 2;
+      p = turn++ % seats;
     if (kind === "race") {
       totals[p] = move(totals[p], n);
       done = totals[p] === 36 || turn === 512;
@@ -132,7 +134,7 @@ export function match(kind: "race" | "dice", log: string) {
       totals[p] += cards[p][n] = points(
         [...log.slice(i + 1, i + 6)].map(Number),
       )[n];
-      done = turn === 12;
+      done = turn === seats * 6;
     }
   }
   return { totals, cards, turn, done };
