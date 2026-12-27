@@ -24,3 +24,14 @@ CHROME="$(command -v chromium)" node smoke.cjs
 ```
 
 Exercises a mobile-width solo solve, wrong key and altered link rejection, an encrypted round trip and a live win across isolated Chromium contexts. This does not verify connectivity between physical devices.
+
+## License
+
+Open Game Shelf is free software. You may redistribute and modify it under the
+[GNU General Public License](LICENSE) as published by the Free Software Foundation,
+either version 3 or (at your option) any later version (`GPL-3.0-or-later`).
+It comes without warranty, including implied warranties of merchantability or
+fitness for a particular purpose.
+
+The Car Jam foundation retains its [MIT license and copyright notice](NOTICE-CarJam.txt).
+Other third-party components retain their respective licenses.
