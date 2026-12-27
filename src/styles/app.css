@@ -329,3 +329,22 @@ article {
 .play h2 {
   overflow-wrap: anywhere;
 }
+select {
+  font: 600 16px system-ui;
+  min-height: 44px;
+  min-width: 72px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: #393f39;
+  color: inherit;
+  margin: 0 0 12px 8px;
+}
+.track {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.track b {
+  overflow-wrap: anywhere;
+}
+.track div {
+  font-size: clamp(11px, 3vw, 14px);
+}

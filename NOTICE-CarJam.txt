@@ -1,4 +1,13 @@
-Build and PWA foundation adapted from asherwesterveld/carjam (04c94d3).
+Car Jam · Copyright (c) 2026 Asher Westerveld
+Source: https://github.com/asherwesterveld/carjam
+Revision: 04c94d3c35775c30e7c412a343f0e298d921ed31
+
+As incorporated in Open Game Shelf, the author's Car Jam work is licensed
+under GPL-3.0-or-later by permission of the author. See LICENSE.
+This does not change third-party licenses or revoke earlier MIT grants.
+
+Original distribution notice:
+
 MIT License
 
 Copyright (c) 2026 asherwesterveld
