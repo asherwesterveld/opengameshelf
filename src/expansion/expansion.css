@@ -1,0 +1,142 @@
+.ogs-expansion {
+  --ex-ink: #fbebc4;
+  --ex-muted: #d5c4a1;
+  --ex-edge: #665c54;
+  --ex-dark: #1d2021;
+  --ex-panel: #282828;
+  --ex-soft: #3c3836;
+  --ex-gold: #fabd2f;
+  --ex-aqua: #8ec07c;
+  --ex-warm: #fe8019;
+  --ex-red: #fb8979;
+  min-width: 0;
+  color: var(--ex-ink);
+}
+.ogs-expansion h2 { margin: 5px 0 16px; font-size: clamp(38px, 10vw, 57px); }
+.ogs-expansion h3 { margin: 16px 0 7px; font-size: 21px; line-height: 1.2; }
+.ogs-expansion p { margin: 8px 0 14px; color: var(--ex-muted); }
+.ogs-expansion .ex-kicker {
+  margin: 3px 0;
+  color: var(--ex-aqua);
+  font: 700 12px/1.4 ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: .11em;
+}
+.ogs-expansion button, .ogs-expansion a {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: var(--ex-ink);
+  background: var(--ex-soft);
+  border: 1px solid var(--ex-edge);
+  border-radius: 8px;
+  font: 700 15px/1.25 system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.ogs-expansion button:disabled { cursor: default; opacity: .65; }
+.ogs-expansion :is(button, a, summary, textarea):focus-visible { outline: 2px solid var(--ex-gold); outline-offset: 2px; z-index: 2; }
+.ogs-expansion .ex-primary, .ogs-expansion .ex-challenges [aria-current], .ogs-expansion .ex-gate-actions [aria-pressed=true] {
+  color: var(--ex-dark);
+  background: var(--ex-gold);
+  border-color: var(--ex-gold);
+}
+.ogs-expansion .ex-actions, .ogs-expansion .ex-challenges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.ogs-expansion .ex-actions > :is(button, a) { flex: 1 0 auto; }
+.ogs-expansion .ex-challenges a { min-width: 44px; }
+.ogs-expansion .ex-rules { color: var(--ex-muted); margin-bottom: 12px; }
+.ogs-expansion .ex-rules summary {
+  width: fit-content;
+  min-height: 44px;
+  padding: 10px 6px 8px 0;
+  cursor: pointer;
+  color: var(--ex-gold);
+  font-weight: 700;
+}
+.ogs-expansion .ex-rules p { margin: 3px 0 12px; }
+.ogs-expansion .ex-score, .ogs-expansion .ex-quota {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0;
+  font: 700 13px/1.3 ui-monospace, monospace;
+  color: var(--ex-muted);
+}
+.ogs-expansion .ex-score span, .ogs-expansion .ex-quota span {
+  padding: 7px;
+  background: var(--ex-soft);
+  border: 1px solid var(--ex-edge);
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.ogs-expansion .ex-score strong, .ogs-expansion .ex-quota strong { color: var(--ex-ink); }
+.ogs-expansion .ex-quota span[data-met=true] { color: var(--ex-aqua); border-color: var(--ex-aqua); }
+.ogs-expansion .ex-curtain, .ogs-expansion .ex-result {
+  margin: 17px 0;
+  padding: 17px 12px;
+  border: 1px solid var(--ex-edge);
+  border-radius: 14px;
+  background: var(--ex-panel);
+  text-align: center;
+}
+.ogs-expansion .ex-curtain { background: repeating-linear-gradient(135deg, var(--ex-panel), var(--ex-panel) 12px, #2d2926 12px, #2d2926 24px); }
+.ogs-expansion .ex-curtain h3:focus { outline: none; }
+.ogs-expansion .ex-seal { color: var(--ex-gold); font-size: 30px; }
+.ogs-expansion .ex-curtain h3, .ogs-expansion .ex-result h3 { margin-top: 7px; }
+.ogs-expansion .ex-gates, .ogs-expansion .ex-board { display: grid; grid-template-columns: repeat(var(--ex-cols), minmax(0, 1fr)); }
+.ogs-expansion .ex-gates { color: var(--ex-muted); font: 700 13px/1.5 ui-monospace, monospace; text-align: center; }
+.ogs-expansion .ex-board {
+  position: relative;
+  grid-auto-rows: clamp(44px, 15vw, 66px);
+  border: 1px solid var(--ex-edge);
+  border-radius: 12px;
+  background: var(--ex-dark);
+  isolation: isolate;
+}
+.ogs-expansion .ex-threads { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.ogs-expansion .ex-threads line { stroke: var(--ex-aqua); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.ogs-expansion .ex-threads .ex-broken { stroke: var(--ex-red); stroke-dasharray: 4 4; }
+.ogs-expansion .ex-cell {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ex-muted);
+  font: 700 24px/1 system-ui, sans-serif;
+}
+.ogs-expansion .ex-veil-board .ex-cell { border: 1px solid #665c544e; border-radius: 8px; }
+.ogs-expansion .ex-veil-board button.ex-cell:not(:disabled) { border-color: #8a7d68; }
+.ogs-expansion .ex-cell[data-kind=signal] { color: var(--ex-gold); background: #fabd2f27; }
+.ogs-expansion .ex-cell[data-kind=route] { color: var(--ex-aqua); background: #8ec07c22; }
+.ogs-expansion .ex-cell[data-kind=route]:disabled, .ogs-expansion .ex-cell[data-kind=signal]:disabled { opacity: 1; }
+.ogs-expansion .ex-cell[data-kind=trap] { color: var(--ex-warm); background: #fe801922; }
+.ogs-expansion .ex-cell[data-kind=hit] { color: var(--ex-red); background: #fb897938; }
+.ogs-expansion .ex-veil-board button[aria-label$=', signal'] { color: var(--ex-gold); }
+.ogs-expansion .ex-veil-board + button { margin-top: 12px; }
+.ogs-expansion .ex-sky { display: grid; grid-template-columns: 18px minmax(0, 1fr); }
+.ogs-expansion .ex-row-labels { display: grid; grid-template-rows: repeat(4, 1fr); color: var(--ex-muted); font: 700 12px ui-monospace, monospace; }
+.ogs-expansion .ex-row-labels span { align-self: center; }
+.ogs-expansion .ex-orbit-board { background: radial-gradient(ellipse at 60% 36%, #2e3833 0, var(--ex-dark) 72%); }
+.ogs-expansion .ex-orbit-board .ex-cell { border-color: #665c542f; }
+.ogs-expansion .ex-orbit-board .ex-void { color: #898175; }
+.ogs-expansion .ex-light span { z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid transparent; border-radius: 50%; background: var(--ex-dark); }
+.ogs-expansion .ex-light[data-kind=star] { color: var(--ex-ink); }
+.ogs-expansion .ex-light[data-kind=moon] { color: var(--ex-gold); }
+.ogs-expansion .ex-light[aria-pressed=true] span { border-color: var(--ex-aqua); box-shadow: 0 0 0 3px #8ec07c2e; }
+.ogs-expansion .ex-orbit-board button:disabled { opacity: 1; }
+.ogs-expansion .ex-orbit-board button[aria-pressed=false]:disabled { opacity: .55; }
+.ogs-expansion .ex-result-actions { justify-content: center; }
+.ogs-expansion .ex-share { order: 1; width: 100%; }
+.ogs-expansion .ex-share textarea { width: 100%; color: var(--ex-ink); background: var(--ex-dark); border: 1px solid var(--ex-edge); font: inherit; }

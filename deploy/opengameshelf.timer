@@ -1,0 +1,9 @@
+[Unit]
+Description=Poll Open Game Shelf main for a new release
+
+[Timer]
+OnStartupSec=2min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

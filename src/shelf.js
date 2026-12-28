@@ -1,10 +1,108 @@
+import { renderLibrary } from "./library/index.js";
+import Games from "./expansion/Games";
+function expansion(id, level = 1) {
+  show("<div id=expansion class=play></div>");
+  root = createRoot($("expansion"));
+  root.render(
+    createElement(Games, { id, level, onFinish: () => saves.finish(id) }),
+  );
+}
+import { journal } from "./resume";
+const saves = journal();
+function checkpoint(id, data) {
+  if (!saves.save(id, data))
+    fail("Progress could not be saved on this device.");
+}
+function localTriplet(start = "") {
+  if (replay(start).result) throw Error();
+  triplet("Pass & play");
+  function next(log) {
+    board(log, true, next);
+    if (replay(log).result) saves.finish("triplet");
+    else {
+      if (log) checkpoint("triplet", { log });
+      $("status").textContent =
+        `Player ${1 + (log.length % 2)} to move · ${log.length % 2 ? "○" : "◆"}`;
+    }
+  }
+  next(start);
+}
+function progress() {
+  const names = {
+    solo: "Green Light",
+    triplet: "Triplet",
+    veil: "Veil Run",
+    orbit: "Orbit Lines",
+    ...Object.fromEntries(
+      Object.entries(catalog).map(([id, [title]]) => [id, title]),
+    ),
+  };
+  const box = document.createElement("section");
+  box.id = "progress";
+  const rows = [];
+  let total = 0;
+  for (const [id, title] of Object.entries(names)) {
+    const { count, best } = saves.stats(id);
+    total += count;
+    if (count)
+      rows.push(
+        `${title}: ${count}${best ? " · best " + best + " moves" : ""}`,
+      );
+    const data = saves.load(id);
+    if (!data) continue;
+    const row = document.createElement("div");
+    row.className = "row";
+    const btn = document.createElement("button");
+    btn.id = "resume-" + id;
+    btn.textContent = "Resume " + title;
+    btn.onclick = () => {
+      try {
+        if (id === "solo") solo(data.level, data);
+        else if (id === "triplet") localTriplet(data.log);
+        else if (id === "race" || id === "dice")
+          table(id, data.log, null, data.seats, data.hand);
+        else challenge(id, data.seed, data.actions);
+      } catch {
+        saves.remove(id);
+        home();
+        fail("That save could not be restored. Other games are unchanged.");
+      }
+    };
+    const discard = document.createElement("button");
+    discard.id = "discard-" + id;
+    discard.className = "alt";
+    discard.textContent = "Discard";
+    discard.setAttribute("aria-label", "Discard " + title + " save");
+    discard.onclick = () => {
+      saves.remove(id);
+      row.remove();
+    };
+    row.append(btn, discard);
+    box.append(row);
+  }
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = `This device · ${total} recorded finishes`;
+  details.append(summary);
+  const p = document.createElement("p");
+  p.textContent =
+    rows.join(" • ") ||
+    "Play a solo puzzle or pass the phone to start tracking results.";
+  details.append(p);
+  const note = document.createElement("p");
+  note.textContent =
+    "One save per supported game. A new move replaces the old save. Private matches, live sessions and shared keys are not saved here.";
+  details.append(note);
+  box.append(details);
+  view.prepend(box);
+}
 function panel(id, mode) {
   const [title, desc] = catalog[id];
   show(
     `<div class=play><small>${mode}</small><h2>${title}</h2><p>${desc}</p><div id=panel></div><section id=send></section><div id=extra></div></div>`,
   );
 }
-function table(id, log, key, seats = 2) {
+function table(id, log, key, seats = 2, hand) {
   const token = ++epoch;
   panel(id, key ? "By message · encrypted" : "Pass & play");
   root = createRoot($("panel"));
@@ -20,13 +118,21 @@ function table(id, log, key, seats = 2) {
         key: history,
         kind: id,
         log: history,
+        hand: history === log ? hand : undefined,
+        onHand: !key
+          ? (hand) => checkpoint(id, { log: history, seats, hand })
+          : undefined,
         seats,
         play,
       }),
     );
   }
   function next(history) {
-    if (!key) return draw(history, next);
+    if (!key) {
+      if (match(id, history, seats).done) saves.finish(id);
+      else checkpoint(id, { log: history, seats });
+      return draw(history, next);
+    }
     draw(history);
     const iv = random(12);
     crypt(
@@ -54,7 +160,11 @@ function table(id, log, key, seats = 2) {
   }
   draw(log, next);
 }
-function challenge(id, seed) {
+function challenge(id, seed, actions = []) {
+  function remember(action) {
+    actions.push(action);
+    checkpoint(id, { actions, seed });
+  }
   panel(id, "Solo · Challenge " + seed);
   $("panel").innerHTML =
     "<div id=status role=status></div><div id=grid class=compact></div>";
@@ -74,11 +184,14 @@ function challenge(id, seed) {
   }
   const status = (s) => ($("status").textContent = s);
   function finish(s) {
+    saves.finish(id);
     status(s);
     output(`${catalog[id][0]} · ${s}\n${link(id + "-" + seed)}`);
   }
   if (id === "sonar") {
     const game = sonar(sample(3));
+    actions.forEach((i) => game.fire(i));
+    if (game.won()) throw Error();
     function render() {
       const count = game.shots.size;
       status(
@@ -94,6 +207,7 @@ function challenge(id, seed) {
         },
         (i) => {
           game.fire(i);
+          if (!game.won()) remember(i);
           render();
         },
       );
@@ -107,6 +221,8 @@ function challenge(id, seed) {
         .filter((i) => i >= 5 && i < 20 && i % 5 !== corridor)
         .slice(0, 5),
       game = trail(mines);
+    actions.forEach((i) => game.step(i));
+    if (game.end) throw Error();
     function render() {
       status(
         game.path.length
@@ -137,6 +253,7 @@ function challenge(id, seed) {
         },
         (i) => {
           game.step(i);
+          if (!game.end) remember(i);
           render();
         },
       );
@@ -146,7 +263,9 @@ function challenge(id, seed) {
   }
   if (id === "draft") {
     const game = draft(Array.from({ length: 20 }, () => 1 + pick(6)));
-    let round = 1;
+    actions.forEach((i) => game.take(i));
+    if (game.done()) throw Error();
+    let round = 1 + Math.floor(actions.length / 3);
     function render(last = "") {
       status(`${game.score} points · Hand ${round}/5 ${last}`);
       grid(
@@ -162,6 +281,7 @@ function challenge(id, seed) {
             $("grid").replaceChildren();
             return finish(game.score + " / 50 points");
           }
+          remember(i);
           if (sum) round++;
           render(sum ? "· Last sum " + sum : "");
         },
@@ -184,6 +304,14 @@ function challenge(id, seed) {
     status(left + " guesses left");
     $("grid").outerHTML =
       `<ol id=history></ol><form id=form><label for=guess>${word ? "Four letters" : "Four digits"}</label><input required maxlength=4 minlength=4 id=guess autocomplete=off inputmode=${word ? "text" : "numeric"} pattern="${word ? "[A-Za-z]" : "[0-9]"}{4}"><button id=check>Check</button></form>`;
+    if (actions.length >= left || actions.includes(answer)) throw Error();
+    for (const guess of actions) {
+      const li = document.createElement("li");
+      li.textContent = guess + " " + hints(answer, guess).join("");
+      $("history").append(li);
+      left--;
+    }
+    status(left + " guesses left");
     $("form").onsubmit = (e) => {
       e.preventDefault();
       const guess = $("guess").value.toUpperCase(),
@@ -201,6 +329,7 @@ function challenge(id, seed) {
         if (guess !== answer) status("Answer: " + answer);
       } else {
         status(left + " guesses left");
+        remember(guess);
         $("guess").select();
       }
     };
@@ -317,16 +446,7 @@ function shelf() {
     $("duelMail").textContent = "Message play requires a browser";
   }
   $("duelLive").onclick = () => live("duel");
-  $("local").onclick = () => {
-    triplet("Pass & play");
-    function next(log) {
-      board(log, true, next);
-      if (!replay(log).result)
-        $("status").textContent =
-          `Player ${1 + (log.length % 2)} to move · ${log.length % 2 ? "○" : "◆"}`;
-    }
-    next("");
-  };
+  $("local").onclick = () => localTriplet();
   for (const id of Object.keys(catalog)) {
     if ($(id + "Mail")) {
       $(id + "Live").onclick = () => live(id);
@@ -341,6 +461,16 @@ function shelf() {
   $("solo").onclick = () => solo(1);
   $("mail").onclick = () => mail();
   $("live").onclick = () => live("triplet");
+  view
+    .querySelector(".shelf")
+    .insertAdjacentHTML(
+      "beforeend",
+      `<article data-game="veil"><small>Two players · Hidden paths</small><h2>Veil Run</h2><p>Plan your route in secret and pass the phone.</p><button id=veil>Pass & play</button></article><article data-game="orbit"><small>Solo · Logic</small><h2>Orbit Lines</h2><p>Solve the constellation puzzle and share your result.</p><button id=orbit>Play solo →</button></article>`,
+    );
+  $("veil").onclick = () => expansion("veil");
+  $("orbit").onclick = () => expansion("orbit");
+  renderLibrary();
+  progress();
 }
 function output(text, label = "Share result") {
   $("send").innerHTML =
@@ -358,7 +488,7 @@ function output(text, label = "Share result") {
   if ($("share"))
     $("share").onclick = () => navigator.share({ text }).catch(() => {});
 }
-import {native, shareBase} from './platform';
+import { native, shareBase } from "./platform";
 function link(fragment) {
   return shareBase() + "#" + fragment;
 }
@@ -377,7 +507,7 @@ function grid(n, draw, play) {
     el.append(b);
   }
 }
-function solo(level) {
+function solo(level, save) {
   show(
     `<div class=play><small>Solo / Junction ${level}</small><h2>Green Light</h2><p>Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.</p><div class=row><span id=status role=status></span><button id=reset class=alt>Restart</button></div><div id=grid></div><section id=send></section><button id=next hidden>Next junction →</button></div>`,
   );
@@ -403,6 +533,10 @@ function solo(level) {
     [0, 4, 5, 7, 10, 12, 15],
   ];
   puzzles[level - 1].forEach(flip);
+  if (save) {
+    moves = save.moves;
+    lights.splice(0, lights.length, ...[...save.lights].map((x) => x === "1"));
+  }
   function render() {
     const done = lights.every(Boolean);
     $("status").textContent = (done ? "All green! · " : "") + moves + " moves";
@@ -417,6 +551,13 @@ function solo(level) {
       (i) => {
         flip(i);
         moves++;
+        if (!lights.every(Boolean))
+          checkpoint("solo", {
+            level,
+            moves,
+            lights: lights.map(Number).join(""),
+          });
+        else saves.finish("solo", moves);
         render();
       },
     );
@@ -428,7 +569,10 @@ function solo(level) {
     }
   }
   $("next").onclick = () => solo((level % puzzles.length) + 1);
-  $("reset").onclick = () => solo(level);
+  $("reset").onclick = () => {
+    saves.remove("solo");
+    solo(level);
+  };
   render();
 }
 
@@ -744,6 +888,8 @@ function route() {
   clear();
   const f = location.hash.slice(1);
   if (f.startsWith("d1.")) duel("mail", { fragment: f });
+  else if (f === "veil") expansion("veil");
+  else if (/^orbit([1-4])?$/.test(f)) expansion("orbit", +(f.slice(5) || 1));
   else if (/^solo[1-6]$/.test(f)) solo(+f.at(-1));
   else if (/^[tg]1\./.test(f)) unlock(f);
   else if (

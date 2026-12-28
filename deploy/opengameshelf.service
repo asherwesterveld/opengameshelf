@@ -1,0 +1,17 @@
+[Unit]
+Description=Publish reviewed Open Game Shelf main to GitHub Pages
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/lib/opengameshelf
+RuntimeDirectory=opengameshelf
+RuntimeDirectoryMode=0700
+CacheDirectory=opengameshelf
+CacheDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=15min
+TasksMax=256
+MemoryMax=4G
+LimitCORE=0
+ExecStart=/run/current-system/sw/bin/env -i PATH=/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin HOME=%t/opengameshelf TMPDIR=%C/opengameshelf nix shell --offline nixpkgs#bubblewrap -c python3 -I publish.py --publish-with-helper %h/.local/lib/opengameshelf/git-credential-pages

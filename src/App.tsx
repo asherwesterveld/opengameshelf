@@ -9,15 +9,20 @@ const rows = [
   "Five alike · 40",
   "Free choice · sum",
 ];
+type Hand = { dice: number[]; held: boolean[]; rolls: number };
 export function Table({
   kind,
   seats = 2,
   log,
   play,
+  hand,
+  onHand,
 }: {
   seats?: number;
   kind: "race" | "dice";
   log: string;
+  hand?: Hand;
+  onHand?: (h: Hand) => void;
   play?: (s: string) => void;
 }) {
   const { totals, cards, turn, done } = match(kind, log, seats),
@@ -25,9 +30,9 @@ export function Table({
   const symbols = ["◆", "○", "▲", "■"];
   const best = Math.max(...totals);
   const leaders = totals.flatMap((v, i) => (v === best ? [i + 1] : []));
-  const [dice, setDice] = useState<number[]>([]),
-    [held, setHeld] = useState<boolean[]>([]),
-    [rolls, setRolls] = useState(0);
+  const [dice, setDice] = useState<number[]>(hand?.dice ?? []),
+    [held, setHeld] = useState<boolean[]>(hand?.held ?? Array(5).fill(false)),
+    [rolls, setRolls] = useState(hand?.rolls ?? 0);
   const active = !done && !!play;
   return (
     <>
@@ -88,6 +93,7 @@ export function Table({
                       const next = [...held];
                       next[i] = !next[i];
                       setHeld(next);
+                      onHand?.({ held: next, dice, rolls });
                     }}
                   >
                     {v}
@@ -98,11 +104,11 @@ export function Table({
                 id="roll"
                 disabled={rolls === 3}
                 onClick={() => {
-                  setDice(
-                    Array.from({ length: 5 }, (_, i) =>
-                      held[i] ? dice[i] : roll(),
-                    ),
+                  const nextDice = Array.from({ length: 5 }, (_, i) =>
+                    held[i] ? dice[i] : roll(),
                   );
+                  setDice(nextDice);
+                  onHand?.({ dice: nextDice, held, rolls: rolls + 1 });
                   setRolls(rolls + 1);
                 }}
               >

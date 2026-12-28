@@ -4,11 +4,18 @@ Account-free games for the web, installable PWA and [native projects](MOBILE.md)
 
 | Game | Solo | Pass & play | Encrypted links | Live nearby |
 | --- | --- | --- | --- | --- |
-| Car Jam, Green Light, Echo Fleet, Mine Trail, Word Compass, Dial Lock, Twelve | Yes | — | — | — |
+| Car Jam, Green Light, Echo Fleet, Mine Trail, Word Compass, Dial Lock, Twelve, Orbit Lines | Yes | — | — | — |
+| Veil Run | — | 2 | — | — |
 | Triplet, Tide Vault | — | 2 | 2 | 2 |
 | Snakes & Ladders, High Five | — | 2–4 | 2–4 | 2 |
 
 Car Jam includes a slide puzzle, generator, share codes, QR cards and a print studio at `/carjam.html?mode=print`. Solo challenges have shareable links; scores are self-reported. High Five is an original six-category dice game. The 36-space race ends after 512 rolls if nobody finishes; highest position wins.
+
+Orbit Lines has four star paths with shareable results. Veil Run is a six-leg hidden-route duel: pass the phone before the other player sets traps. Neither game saves unfinished boards.
+
+Search, category, player count and stars stay in this browser. Clear filters to see all games. The shelf tracks local finishes and the best Green Light move count. Resume one unfinished local game each for Green Light, Echo Fleet, Mine Trail, Word Compass, Dial Lock, Twelve, Triplet, Snakes & Ladders and High Five. A new move replaces the previous slot. No cloud recovery: clearing site data removes local progress. Private and network games are excluded from resume.
+
+See [self-hosted publishing](deploy/README.md) to release merged changes without running a public CI worker.
 
 ## Playing with friends
 
