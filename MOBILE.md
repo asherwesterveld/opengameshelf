@@ -15,6 +15,11 @@ This builds the web app, syncs both projects, and checks the native application 
 
 ## Android debug APK
 
+On a configured development machine, from a disposable checkout (the script runs `npm ci`), use `bash mobile/debug.sh` to sync, build and verify the APK signature. To also install the debug app and its test package, run `bash mobile/debug.sh --device SERIAL` with one authorized serial from `adb devices`. This runs the package-ID instrumentation test and opens the app; it is not automated gameplay verification. A different debug signing key may prevent updates. Do not uninstall a prior copy without first preserving any needed local data.
+
+On the phone, start a local four-player High Five match, hold two dice and force-close. Reopen offline and confirm the dice and holds resume. Check touch controls, portrait/landscape rotation, Car Jam, and a private Veil Run handoff. Verify live play with two devices on the same LAN. Record device, OS, commit and failures. Use browser profiles for message games; Tide Vault cannot receive a reply into a native WebView yet.
+
+
 Use an installed Android SDK with Android 16 (API 36) and SDK Build Tools 35.0.0, and a JDK 21. For terminal builds, set `JAVA_HOME` and `ANDROID_HOME` to the installed paths. Install any missing SDK components and review their licenses yourself in Android Studio's SDK Manager first; the commands below do not accept licenses. The app's minimum platform is Android 7 (API 24); use a current Android System WebView for the game's browser APIs.
 
 ```sh
