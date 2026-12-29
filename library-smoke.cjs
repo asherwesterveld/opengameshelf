@@ -6,7 +6,7 @@ const games = [
   ['solo', 'Green Light'], ['local', 'Triplet'], ['duel', 'Tide Vault'],
   ['race', 'Snakes & Ladders'], ['dice', 'High Five'], ['sonar', 'Echo Fleet'],
   ['trail', 'Mine Trail'], ['words', 'Word Compass'], ['digits', 'Dial Lock'],
-  ['draft', 'Twelve'], ['veil', 'Veil Run'], ['orbit', 'Orbit Lines'],
+  ['draft', 'Twelve'], ['veil', 'Veil Run'], ['orbit', 'Orbit Lines'], ['pebbles','Pebble Banks'], ['edges','Edge Market'],
 ];
 
 async function checkLayout(page, width) {

@@ -5,6 +5,8 @@ const tile = (x, y, mark) => `<rect x="${x}" y="${y}" width="22" height="22" rx=
 const star = (x, y, s = 7) => `<path d="M${x - s} ${y}h${2 * s}m${-s} ${-s}v${2 * s}" class="line"/>`;
 
 const illustrations = {
+  pebbles: [1,2,3].map((n,i)=>Array.from({length:n},(_,j)=>light(106+44*i,102-26*j,true)).join('')).join(''),
+  edges: [0,1,2,3].map(i=>`<g transform="translate(${86+i*32} 47)"><rect width="28" height="56" rx="5" class="paper"/>${star(14,28)}</g>`).join(''),
   'green-light': `<rect x="102" y="26" width="96" height="98" rx="15" class="paper"/>${[0, 1, 2].flatMap(row => [0, 1, 2].map(col => light(124 + col * 26, 49 + row * 26, (row + col) % 2 === 0))).join('')}<path d="M113 34h18m38 81h18" class="line"/>`,
   triplet: `<g transform="rotate(-10 150 75)">${[0, 1, 2, 3].flatMap(row => [0, 1, 2, 3].map(col => tile(100 + col * 26, 25 + row * 26, row === col && row < 3 ? 'diamond' : row + col === 3 ? 'circle' : ''))).join('')}</g>`,
   'tide-vault': `<path d="M68 107q22-15 43 0t43 0 43 0 43 0m-155 14q20-13 40 0t40 0 40 0" class="line faint"/><path d="M103 95V48l47-23 47 23v47l-47 17z" class="paper"/><path d="m103 48 47 22 47-22m-47 22v42" class="line"/><path d="m150 34 23 12-23 12-23-12zm-26 34 11 11-11 10-11-18zm51 5 11-6-11 23-11-7z" class="ink"/>`,

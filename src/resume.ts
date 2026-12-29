@@ -1,4 +1,4 @@
-import { match } from "./engine/games";
+import { play as match, rules } from "./engine/play";
 type StoragePort = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const prefix = "ogs:local:v1:";
 function int(n: unknown, min: number, max: number): n is number {
@@ -30,6 +30,14 @@ const solvable4x4 = (() => {
 function valid(id: string, raw: unknown) {
   if (!raw || typeof raw !== "object") return false;
   const v = raw as Record<string, unknown>;
+  if (Object.hasOwn(rules, id))
+    return (
+      exact(v, "log seats") &&
+      v.seats === 2 &&
+      typeof v.log === "string" &&
+      v.log.length > 0 &&
+      !match(id, v.log).done
+    );
   switch (id) {
     case "race":
     case "dice": {

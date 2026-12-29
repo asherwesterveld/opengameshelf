@@ -39,6 +39,7 @@ import {
 import { solveBoard } from './engine/solver';
 import type { PuzzleCard } from './engine/types';
 import { CAR_JAM_PATH, cardUrl } from './links';
+import { OfflinePack } from './OfflinePack';
 import type { WorkerRequest, WorkerResponse } from './worker/generator.worker';
 
 const AboutModal = lazy(() =>
@@ -892,6 +893,8 @@ export const App: React.FC = () => {
           </span>
         </button>
       </header>
+
+      <OfflinePack />
 
       {appMode === 'single' ? (
         <SingleCardMode
