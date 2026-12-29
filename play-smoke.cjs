@@ -59,9 +59,10 @@ const { chromium } = require("playwright-core"),
     await a.click("#diceMail");
     await a.getByRole("heading", { name: "High Five", exact: true }).waitFor();
     assert.match(await a.locator(".play small").textContent(), /By message/);
-    await a.getByText("◆ P1: 0 · ○ P2: 0 · ▲ P3: 0 · ■ P4: 0", {
-      exact: true,
-    }).waitFor();
+    await a.locator('.ledger').waitFor();
+    assert.deepEqual(await a.locator('.ledger > b').allTextContents(), [
+      'Scorecard', 'P1', 'P2', 'P3', 'P4', 'Total', '0', '0', '0', '0',
+    ]);
     await a.click("#home");
     await a.tap(".library-reset");
     assert(await diceSeats.isEnabled());

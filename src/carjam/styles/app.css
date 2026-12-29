@@ -91,6 +91,20 @@ body {
   min-width: 0;
 }
 
+.app-root.mode-single {
+  color-scheme:dark;
+  --bg:#191c1b;--surface:#282c28;--surface-subtle:#292f2c;--surface-muted:#373c35;
+  --surface-hover:#484c40;--text:#f4e8ca;--muted:#c3bda9;--border:#45493f;--border-strong:#737961;
+  --board-bg:linear-gradient(#34382f,#242924);
+  background:var(--bg);color:var(--text);
+}
+.app-root.mode-single .single-action-bar .btn{min-height:44px}
+.app-root .top-nav {background:#191c1b;color:#f4e8ca;border-bottom:1px solid #46483e}
+.app-root .shelf-link {display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font:700 14px system-ui;gap:6px;color:#f4e8ca}
+.shelf-link b {font-size:22px;color:#f4c462}
+.app-root .top-nav .mode-tabs button.active {background:#f4c462;color:#20221f}
+.app-root .top-nav .mode-tabs button {min-height:44px}
+@media(max-width:440px){.app-root .shelf-link{font-size:12px}.app-root .top-nav-left{gap:4px}.app-root .brand-logo.sm{width:30px;height:30px;object-fit:contain}}
 .shelf-link {
   color: inherit;
   font-size: 12px;

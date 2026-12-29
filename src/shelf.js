@@ -1,3 +1,4 @@
+import { parked, slot } from "./carjam/parking";
 import { renderLibrary } from "./library/index.js";
 import Games from "./expansion/Games";
 function expansion(id, level = 1) {
@@ -13,13 +14,22 @@ function checkpoint(id, data) {
   if (!saves.save(id, data))
     fail("Progress could not be saved on this device.");
 }
+function rematch(again) {
+  const btn = document.createElement("button");
+  btn.id = "rematch";
+  btn.textContent = "Play again";
+  btn.onclick = again;
+  $("extra").append(btn);
+}
 function localTriplet(start = "") {
   if (replay(start).result) throw Error();
   triplet("Pass & play");
   function next(log) {
     board(log, true, next);
-    if (replay(log).result) saves.finish("triplet");
-    else {
+    if (replay(log).result) {
+      saves.finish("triplet");
+      rematch(() => localTriplet());
+    } else {
       if (log) checkpoint("triplet", { log });
       $("status").textContent =
         `Player ${1 + (log.length % 2)} to move · ${log.length % 2 ? "○" : "◆"}`;
@@ -80,6 +90,49 @@ function progress() {
     row.append(btn, discard);
     box.append(row);
   }
+  if (location.protocol !== "file:") {
+    const saved = parked();
+    const car = document.querySelector("article.car");
+    try {
+      const stats = JSON.parse(localStorage.getItem("ogs:carjam:stats"));
+      if (
+        stats &&
+        Number.isSafeInteger(stats.solved) &&
+        stats.solved > 0 &&
+        Number.isSafeInteger(stats.optimal)
+      ) {
+        const label = `${stats.solved} solved · ${stats.optimal} optimal`;
+        rows.push("Car Jam: " + label);
+        const meta = document.createElement("p");
+        meta.textContent = label;
+        car.append(meta);
+      }
+    } catch {}
+    if (saved && (saved.log || saved.peek)) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const btn = document.createElement("a");
+      btn.id = "resume-carjam";
+      btn.href = "/carjam.html?code=" + encodeURIComponent(saved.code);
+      btn.textContent = saved.log
+        ? `Resume Car Jam · ${saved.log.length / 2} ${saved.log.length === 2 ? "move" : "moves"}`
+        : "Resume Car Jam · solution viewed";
+      const discard = document.createElement("button");
+      discard.className = "alt";
+      discard.textContent = "Discard";
+      discard.setAttribute("aria-label", "Discard Car Jam save");
+      discard.onclick = () => {
+        try {
+          localStorage.removeItem(slot);
+          row.remove();
+        } catch {
+          fail("Could not clear this save.");
+        }
+      };
+      row.append(btn, discard);
+      box.prepend(row);
+    }
+  }
   const details = document.createElement("details");
   const summary = document.createElement("summary");
   summary.textContent = `This device · ${total} recorded finishes`;
@@ -130,8 +183,10 @@ function table(id, log, key, seats = 2, hand) {
   }
   function next(history) {
     if (!key) {
-      if (match(id, history, seats).done) saves.finish(id);
-      else checkpoint(id, { log: history, seats });
+      if (match(id, history, seats).done) {
+        saves.finish(id);
+        rematch(() => table(id, "", null, seats));
+      } else checkpoint(id, { log: history, seats });
       return draw(history, next);
     }
     draw(history);
@@ -519,7 +574,7 @@ function shelf() {
       )
       .join(
         "",
-      )}</div><article class="car row"><div><small>Solo · Puzzle studio</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="${location.protocol === "file:" ? "https://carjam.asherwesterveld.com/" : "/carjam.html"}">Open Car Jam →</a></article>`,
+      )}</div><article class="car row"><div><small>Solo · Puzzle studio</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="${location.protocol === "file:" ? "https://carjam.asherwesterveld.com/" : "/carjam.html"}">Open Car Jam →</a>${location.protocol === "file:" ? "" : '<a class="alt" href="/carjam.html?mode=print">Print studio</a>'}</article>`,
   );
   $("duel").onclick = () => duel("local");
   $("duelMail").onclick = () => duel("mail", { fragment: "" });
@@ -665,7 +720,8 @@ function solo(level, save) {
 function replay(log) {
   if (typeof log !== "string" || !/^[0-9a-f]{0,16}$/.test(log)) throw Error();
   const board = Array(16).fill("");
-  let result = "";
+  let result = "",
+    line = [];
   for (const [t, c] of [...log].entries()) {
     const i = parseInt(c, 16);
     if (board[i] || result) throw Error();
@@ -684,11 +740,13 @@ function replay(log) {
           end >= 0 &&
           end < 4 &&
           [j, j + d, j + 2 * d].every((k) => board[k] === mark)
-        )
+        ) {
           result = mark + " wins!";
+          line = [j, j + d, j + 2 * d];
+        }
       }
   }
-  return { board, result: result || (log.length === 16 ? "Draw" : "") };
+  return { board, line, result: result || (log.length === 16 ? "Draw" : "") };
 }
 function triplet(mode) {
   show(
@@ -707,6 +765,9 @@ function board(log, allowed, play) {
     (b, i) => {
       b.textContent = s.board[i];
       b.className = s.board[i] === "○" ? "blue" : "red";
+      if (s.line.includes(i)) b.classList.add("win-cell");
+      if (s.board[i] && !s.result && i === parseInt(log.at(-1), 16))
+        b.classList.add("fresh");
       b.disabled = !!(s.result || s.board[i] || !allowed);
     },
     (i) => play(log + i.toString(16)),

@@ -820,6 +820,13 @@ export const App: React.FC = () => {
     };
   }, [progressData]);
 
+  useEffect(() => {
+    try {
+      const { solved, optimal } = liveProgressTotals;
+      localStorage.setItem('ogs:carjam:stats', JSON.stringify({ solved, optimal }));
+    } catch { /* storage is optional */ }
+  }, [liveProgressTotals]);
+
   const currentPreviousSolve = useMemo(
     () => (singleCard ? getPreviousSolve(progressData, singleCard.board) : null),
     [progressData, singleCard]
@@ -838,7 +845,7 @@ export const App: React.FC = () => {
       {/* Top Mode Switcher Bar */}
       <header className="top-nav no-print">
         <div className="top-nav-left">
-          <a className="shelf-link" href="/" aria-label="Open Game Shelf">← Shelf</a>
+          <a className="shelf-link" href="/" aria-label="Open Game Shelf"><b aria-hidden="true">▥</b> Open Game Shelf</a>
           <button
             type="button"
             className="top-nav-brand"

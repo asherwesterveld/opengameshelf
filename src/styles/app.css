@@ -264,29 +264,6 @@ article {
   font-size: 21px;
   border-radius: 12px;
 }
-.track {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-  margin: 16px 0;
-}
-.track div {
-  background: #343b36;
-  border-radius: 7px;
-  display: grid;
-  place-items: center;
-  min-height: 51px;
-  font: bold 14px monospace;
-}
-.track .up {
-  background: #38574e;
-}
-.track .down {
-  background: #713e32;
-}
-.track b {
-  color: #ffda80;
-}
 #grid.cards {
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
@@ -303,18 +280,6 @@ article {
   flex: 1;
   padding: 0;
   font-size: 35px;
-}
-.scores {
-  display: grid;
-  gap: 5px;
-  margin-top: 12px;
-}
-.scores button {
-  text-align: left;
-}
-.scores button:disabled {
-  color: #b7b6a2;
-  background: #323832;
 }
 #history {
   font: 22px monospace;
@@ -339,15 +304,6 @@ select {
   color: inherit;
   margin: 0 0 12px 8px;
 }
-.track {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-.track b {
-  overflow-wrap: anywhere;
-}
-.track div {
-  font-size: clamp(11px, 3vw, 14px);
-}
 #progress {
   display: grid;
   gap: 8px;
@@ -370,3 +326,5 @@ select {
   margin: 4px 0 12px;
   font-size: 15px;
 }
+#resume-carjam{flex:1;min-width:135px;font-size:15px}
+#progress .row{flex-wrap:nowrap}
