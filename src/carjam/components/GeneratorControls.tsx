@@ -83,18 +83,12 @@ export const GeneratorControls: React.FC<GeneratorControlsProps> = ({
   };
 
   return (
-    <aside className="controls-panel no-print">
-      <div className="controls-brand">
-        <img src="/carjam/logo.svg" alt="Car Jam logo" className="brand-logo" />
-        <div>
-          <h1>Car Jam</h1>
-          <p>6×6 Traffic Card Studio</p>
-        </div>
-      </div>
+    <section className="controls-panel no-print" aria-labelledby="deck-controls-title">
+      <h2 id="deck-controls-title" className="rail-heading">Deck setup</h2>
 
       {/* Difficulty Presets */}
       <section className="control-section">
-        <label className="section-label">Difficulty Presets</label>
+        <h3 className="section-label">Difficulty Presets</h3>
         <div className="preset-grid">
           {TIERS.map((tier) => {
             const meta = DIFFICULTY_META[tier];
@@ -124,7 +118,7 @@ export const GeneratorControls: React.FC<GeneratorControlsProps> = ({
 
       {/* Move Target */}
       <section className="control-section">
-        <label className="section-label">Optimal Moves (Slides)</label>
+        <h3 className="section-label">Optimal Moves (Slides)</h3>
         <div className="segmented">
           <button
             type="button"
@@ -161,6 +155,7 @@ export const GeneratorControls: React.FC<GeneratorControlsProps> = ({
             </label>
             <input
               type="range"
+              aria-label="Optimal moves slider"
               min={1}
               max={51}
               value={Math.min(51, exactMoves)}
@@ -208,7 +203,7 @@ export const GeneratorControls: React.FC<GeneratorControlsProps> = ({
       {/* Deck Size */}
       <section className="control-section">
         <div className="label-split">
-          <label className="section-label">Cards to Generate</label>
+          <h3 className="section-label">Cards to Generate</h3>
           <span className="hint-text">
             {Math.ceil(count / 9)} sheet{Math.ceil(count / 9) === 1 ? '' : 's'} (3×3)
           </span>
@@ -242,7 +237,7 @@ export const GeneratorControls: React.FC<GeneratorControlsProps> = ({
 
       {/* Options */}
       <section className="control-section">
-        <label className="section-label">Card Options</label>
+        <h3 className="section-label">Card Options</h3>
         <div className="toggle-list">
           <label className="toggle-item">
             <input
@@ -315,9 +310,10 @@ export const GeneratorControls: React.FC<GeneratorControlsProps> = ({
 
       {/* Lookup by Code */}
       <section className="control-section">
-        <label className="section-label">Load Card by Puzzle Code</label>
+        <label className="section-label" htmlFor="deck-puzzle-code">Load Card by Puzzle Code</label>
         <form onSubmit={handleLookupSubmit} className="lookup-form">
           <input
+            id="deck-puzzle-code"
             type="text"
             placeholder="XXXX-XXXX-XXXX..."
             value={lookupInput}
@@ -332,6 +328,6 @@ export const GeneratorControls: React.FC<GeneratorControlsProps> = ({
         </form>
         {lookupError && <p className="error-text">{lookupError}</p>}
       </section>
-    </aside>
+    </section>
   );
 };

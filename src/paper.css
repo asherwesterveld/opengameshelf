@@ -1,0 +1,132 @@
+.paper-dialog {
+  background: var(--shelf-panel);
+  border: 1px solid var(--shelf-line);
+  border-radius: 14px;
+  width: min(96%, 760px);
+  max-height: 92dvh;
+  padding: 12px;
+}
+.paper-dialog::backdrop {
+  background: #000a;
+}
+.paper-dialog > .row {
+  position: sticky;
+  top: 0;
+  background: var(--shelf-panel);
+  padding-bottom: 10px;
+  z-index: 1;
+}
+.sheet {
+  background: white;
+  color: #191c1b;
+  font: 14px/1.35 system-ui;
+  padding: 4%;
+  text-align: center;
+}
+.sheet p {
+  color: inherit;
+  text-align: left;
+}
+.sheet h2 {
+  margin: 10px;
+}
+.sheet table {
+  border-collapse: collapse;
+  margin: 6px auto 14px;
+  break-inside: avoid;
+}
+.sheet :is(td, th) {
+  border: 1px solid;
+  padding: 0;
+  width: 10mm;
+  height: 10mm;
+  font-size: 17px;
+}
+.sheet th {
+  width: auto;
+  padding: 0 8px;
+  text-align: left;
+  font-size: 14px;
+}
+.sheet :is(.players, .race-controls, .last-roll) {
+  display: none;
+}
+.sheet .race-board [data-piece],
+.sheet .race-game > *:not(svg) {
+  display: none;
+}
+.sheet .race-board {
+  width: 100%;
+  max-width: 165mm;
+  max-height: none;
+  margin: auto;
+}
+.sheet-dice td,
+.sheet-duel td {
+  width: 23mm;
+}
+.sheet-pebbles td,
+.sheet-edges td {
+  width: 40mm;
+  height: 45mm;
+  font-size: 23px;
+  border: 2px dashed;
+}
+.sheet-draft td {
+  width: 23mm;
+  height: 20mm;
+  font-size: 24px;
+}
+.sheet .pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 7%;
+  justify-content: center;
+}
+.sheet .pairs table {
+  margin-inline: 0;
+}
+.sheet-triplet td,
+.sheet-veil td {
+  width: 16mm;
+  height: 16mm;
+}
+.sheet-orbit td {
+  height: 9mm;
+}
+.sheet-trail td,
+.sheet-sonar td {
+  width: 16mm;
+  height: 16mm;
+}
+@media print {
+  body:has(.paper-dialog[open]) > :not(.paper-dialog),
+  .paper-dialog > .row {
+    display: none !important;
+  }
+  body:has(.paper-dialog[open]),
+  .paper-dialog[open] {
+    position: static;
+    display: block;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    max-width: none;
+    background: white;
+    border: 0;
+  }
+  .paper-dialog::backdrop {
+    background: none;
+  }
+  .sheet {
+    padding: 0;
+    print-color-adjust: exact;
+  }
+  .sheet .pairs {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+  }
+}

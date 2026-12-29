@@ -16,6 +16,7 @@ import type {
 import { PrintSheet } from './components/PrintSheet';
 import { RushHourCard } from './components/RushHourCard';
 import { SingleCardMode } from './components/SingleCardMode';
+import { SingleControls } from './components/SingleControls';
 import { SolutionCardBack } from './components/SolutionCardBack';
 import { DIFFICULTY_META, getDifficultyTier } from './engine/catalog';
 import { decodeBoard, encodeBoard } from './engine/codec';
@@ -842,146 +843,135 @@ export const App: React.FC = () => {
 
   return (
     <div className={`app-root mode-${appMode}`}>
-      {/* Top Mode Switcher Bar */}
-      <header className="top-nav no-print">
-        <div className="top-nav-left">
-          <a className="shelf-link" href="/" aria-label="Open Game Shelf"><b aria-hidden="true">▥</b> Open Game Shelf</a>
-          <button
-            type="button"
-            className="top-nav-brand"
-            onClick={() => setShowAbout(true)}
-            title="About Car Jam & Credits"
-            aria-label="About Car Jam and credits"
-          >
-            <img src="/carjam/logo.svg" alt="Car Jam logo" className="brand-logo sm" />
-          </button>
-        </div>
-        <nav className="mode-tabs" aria-label="App Mode">
-          <button
-            type="button"
-            className={appMode === 'single' ? 'active' : ''}
-            onClick={() => switchAppMode('single')}
-          >
-            Single Card &amp; Play
-          </button>
-          <button
-            type="button"
-            className={appMode === 'bulk' ? 'active' : ''}
-            onClick={() => switchAppMode('bulk')}
-          >
-            Bulk &amp; Print
-          </button>
-        </nav>
-
-        <button
-          type="button"
-          className="progress-pill-btn"
-          onClick={() => setShowProgress(true)}
-          title="Your Progress & Stats"
-          aria-label={`Your progress: ${liveProgressTotals.solved} solved, ${liveProgressTotals.optimal} optimal`}
-        >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 16 16"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <rect x="1.5" y="9" width="3" height="5.5" rx="0.8" />
-            <rect x="6.5" y="5" width="3" height="9.5" rx="0.8" />
-            <rect x="11.5" y="1.5" width="3" height="13" rx="0.8" />
-          </svg>
-          <span className="progress-pill-count">
-            {liveProgressTotals.solved.toLocaleString()} ({liveProgressTotals.pctText})
-          </span>
-          <span className="progress-pill-sep">·</span>
-          <span className="progress-pill-star">
-            ★{liveProgressTotals.optimal.toLocaleString()}
-          </span>
-        </button>
-      </header>
-
-      <OfflinePack />
-
-      {appMode === 'single' ? (
-        <SingleCardMode
-          card={singleCard}
-          shareUrl={
-            singleCard
-              ? cardUrl(QR_BASE_URL, singleCard.code)
-              : ''
-          }
-          moveMode={moveMode}
-          setMoveMode={handleSingleSetMoveMode}
-          exactMoves={exactMoves}
-          setExactMoves={handleSingleSetExactMoves}
-          minMoves={minMoves}
-          setMinMoves={handleSingleSetMinMoves}
-          maxMoves={maxMoves}
-          setMaxMoves={handleSingleSetMaxMoves}
-          isGenerating={isGenerating}
-          onGenerateOne={generateSingleCard}
-          onCancel={cancelGeneration}
-          onOpenSolution={(c) => setSelectedCard(c)}
-          onLookupCode={handleLookupCode}
-          onCardSolved={handleCardSolved}
-          previousSolve={currentPreviousSolve}
-        />
-      ) : (
-        <div className="app-shell">
-          <Suspense fallback={<aside className="controls-panel no-print" />}>
-            <GeneratorControls
-              moveMode={moveMode}
-              setMoveMode={setMoveMode}
-              exactMoves={exactMoves}
-              setExactMoves={setExactMoves}
-              minMoves={minMoves}
-              setMinMoves={setMinMoves}
-              maxMoves={maxMoves}
-              setMaxMoves={setMaxMoves}
-              count={count}
-              setCount={setCount}
-              showLetters={showLetters}
-              setShowLetters={setShowLetters}
-              showQrCodes={showQrCodes}
-              setShowQrCodes={setShowQrCodes}
-              isGenerating={isGenerating}
-              progress={progress}
-              onGenerate={() => startBulkGeneration(false)}
-              onAppend={() => startBulkGeneration(true)}
-              onCancel={cancelGeneration}
-              onLookupCode={handleLookupCode}
-            />
-          </Suspense>
-
-          <main className="deck-stage no-print">
-            <header className="stage-toolbar">
-              <div className="toolbar-left">
-                <h2>
-                  Deck Preview{' '}
-                  <span className="deck-count-pill">
-                    {displayCards.length} card
-                    {displayCards.length === 1 ? '' : 's'}
-                  </span>
-                </h2>
-                <div className="segmented compact">
-                  <button
-                    type="button"
-                    className={previewSide === 'front' ? 'active' : ''}
-                    onClick={() => setPreviewSide('front')}
-                  >
-                    Fronts
-                  </button>
-                  <button
-                    type="button"
-                    className={previewSide === 'back' ? 'active' : ''}
-                    onClick={() => setPreviewSide('back')}
-                  >
-                    Solution Backs
-                  </button>
-                </div>
+      <div className="carjam-workspace no-print">
+        <aside className="workspace-rail" aria-label="Car Jam tools">
+          <header className="top-nav no-print">
+            <a className="shelf-link" href="/" aria-label="Open Game Shelf"><span aria-hidden="true">←</span> Open Game Shelf</a>
+            <div className="top-nav-left">
+              <button
+                type="button"
+                className="top-nav-brand"
+                onClick={() => setShowAbout(true)}
+                title="About Car Jam & Credits"
+                aria-label="About Car Jam and credits"
+              >
+                <img src="/carjam/logo.svg" alt="Car Jam logo" className="brand-logo" />
+              </button>
+              <div className="workbench-brand">
+                <h1>Car Jam</h1>
+                <p>Traffic puzzle workbench</p>
               </div>
+            </div>
+            <nav className="mode-tabs" aria-label="App Mode">
+              <button
+                type="button"
+                aria-pressed={appMode === 'single'}
+                onClick={() => switchAppMode('single')}
+              >
+                Single Card &amp; Play
+              </button>
+              <button
+                type="button"
+                aria-pressed={appMode === 'bulk'}
+                onClick={() => switchAppMode('bulk')}
+              >
+                Bulk &amp; Print
+              </button>
+            </nav>
 
+            <button
+              type="button"
+              className="progress-pill-btn"
+              onClick={() => setShowProgress(true)}
+              title="Your Progress & Stats"
+              aria-label={`Your progress: ${liveProgressTotals.solved} solved, ${liveProgressTotals.optimal} optimal`}
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 16 16"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <rect x="1.5" y="9" width="3" height="5.5" rx="0.8" />
+                <rect x="6.5" y="5" width="3" height="9.5" rx="0.8" />
+                <rect x="11.5" y="1.5" width="3" height="13" rx="0.8" />
+              </svg>
+              <span className="progress-pill-label">Progress</span>
+              <span className="progress-pill-count">
+                {liveProgressTotals.solved.toLocaleString()} ({liveProgressTotals.pctText})
+              </span>
+              <span className="progress-pill-sep">·</span>
+              <span className="progress-pill-star">
+                ★{liveProgressTotals.optimal.toLocaleString()}
+              </span>
+            </button>
+          </header>
+          {appMode === 'single' ? (
+            <SingleControls
+              moveMode={moveMode}
+              setMoveMode={handleSingleSetMoveMode}
+              exactMoves={exactMoves}
+              setExactMoves={handleSingleSetExactMoves}
+              minMoves={minMoves}
+              setMinMoves={handleSingleSetMinMoves}
+              maxMoves={maxMoves}
+              setMaxMoves={handleSingleSetMaxMoves}
+            />
+          ) : (
+            <Suspense fallback={<p className="rail-heading" role="status">Loading deck tools…</p>}>
+              <GeneratorControls
+                moveMode={moveMode}
+                setMoveMode={setMoveMode}
+                exactMoves={exactMoves}
+                setExactMoves={setExactMoves}
+                minMoves={minMoves}
+                setMinMoves={setMinMoves}
+                maxMoves={maxMoves}
+                setMaxMoves={setMaxMoves}
+                count={count}
+                setCount={setCount}
+                showLetters={showLetters}
+                setShowLetters={setShowLetters}
+                showQrCodes={showQrCodes}
+                setShowQrCodes={setShowQrCodes}
+                isGenerating={isGenerating}
+                progress={progress}
+                onGenerate={() => startBulkGeneration(false)}
+                onAppend={() => startBulkGeneration(true)}
+                onCancel={cancelGeneration}
+                onLookupCode={handleLookupCode}
+              />
+            </Suspense>
+          )}
+        </aside>
+
+        {appMode === 'single' ? (
+          <SingleCardMode
+            card={singleCard}
+            shareUrl={
+              singleCard
+                ? cardUrl(QR_BASE_URL, singleCard.code)
+                : ''
+            }
+            isGenerating={isGenerating}
+            onGenerateOne={generateSingleCard}
+            onCancel={cancelGeneration}
+            onOpenSolution={(c) => setSelectedCard(c)}
+            onLookupCode={handleLookupCode}
+            onCardSolved={handleCardSolved}
+            previousSolve={currentPreviousSolve}
+          />
+        ) : (
+          <main className="deck-stage no-print">
+            <header className="deck-heading">
+              <p className="workbench-kicker">Paper puzzles · 9 cards per sheet</p>
+              <h2>Print studio</h2>
+              <p>Build a deck, preview both sides, and print at actual size.</p>
+            </header>
+
+            <section className="print-settings" aria-labelledby="printer-settings-title">
+              <h3 id="printer-settings-title">Printer setup</h3>
               <div className="toolbar-print">
                 <select
                   value={printMode}
@@ -1045,7 +1035,7 @@ export const App: React.FC = () => {
                   🖨 Print ({totalPrintedPages} pg)
                 </button>
               </div>
-            </header>
+            </section>
 
             <div className="print-tip-bar">
               <span>
@@ -1065,6 +1055,34 @@ export const App: React.FC = () => {
               )}
             </div>
 
+            <div className="deck-preview-bar">
+              <h3>
+                Deck Preview{' '}
+                <span className="deck-count-pill">
+                  {displayCards.length} card
+                  {displayCards.length === 1 ? '' : 's'}
+                </span>
+              </h3>
+              <div className="segmented compact">
+                <button
+                  type="button"
+                  className={previewSide === 'front' ? 'active' : ''}
+                  aria-pressed={previewSide === 'front'}
+                  onClick={() => setPreviewSide('front')}
+                >
+                  Fronts
+                </button>
+                <button
+                  type="button"
+                  className={previewSide === 'back' ? 'active' : ''}
+                  aria-pressed={previewSide === 'back'}
+                  onClick={() => setPreviewSide('back')}
+                >
+                  Solution Backs
+                </button>
+              </div>
+            </div>
+
             {statusNotice && (
               <div className="notice-banner">{statusNotice}</div>
             )}
@@ -1073,7 +1091,7 @@ export const App: React.FC = () => {
               <div className="empty-state">
                 <h3>No cards in deck yet</h3>
                 <p>
-                  Choose an exact move count or difficulty range on the left and
+                  Choose an exact move count or difficulty range in Deck setup and
                   click <strong>Generate New Deck</strong>.
                 </p>
               </div>
@@ -1103,8 +1121,10 @@ export const App: React.FC = () => {
               </div>
             )}
           </main>
-        </div>
-      )}
+        )}
+
+        <OfflinePack />
+      </div>
 
       {selectedCard && (
         <Suspense fallback={null}>

@@ -42,7 +42,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({ onClose }) => {
             player and exact-scale (56 × 87 mm) printable challenge card
             generator featuring all 443,130 verified ThinkFun-compatible boards
             (4–51 optimal slide moves).{' '}
-            <a href="/carjam/guide.html" style={{ color: '#60a5fa', fontWeight: 700 }}>
+            <a href="/carjam/guide.html">
               Read the 51-Move &amp; Print Guide →
             </a>
           </p>

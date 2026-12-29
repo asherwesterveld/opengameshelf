@@ -133,6 +133,7 @@ const { chromium } = require("playwright-core"),
     await a.evaluate(() => navigator.serviceWorker.ready.then(() => true));
     await a.context().setOffline(true);
     await a.reload();
+    await click(a,"home");
     await click(a, "race");
     await click(a, "roll");
     console.log("offline reload and encrypted board games");

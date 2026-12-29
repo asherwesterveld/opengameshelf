@@ -102,10 +102,8 @@ function WebOfflinePack() {
   };
 
   return (
-    <section className="no-print" aria-label="Offline puzzles" style={{
-      display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center',
-      gap: '0.5rem', padding: '0.35rem 0.75rem', fontSize: '0.85rem',
-    }}>
+    <section className="offline-panel no-print" aria-label="Offline puzzles">
+      <h2>Offline play</h2>
       {!status?.ready && (
         <button type="button" className="btn btn-secondary" onClick={download} disabled={!status || Boolean(progress)}>
           Download offline puzzles

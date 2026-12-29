@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Race, Die } from "./Race";
 import { match, points } from "./engine/games";
 const roll = () => Math.floor(Math.random() * 6) + 1;
-const rows = [
+export const rows = [
   "Evens · sum",
   "Odds · sum",
   "Three alike · sum",

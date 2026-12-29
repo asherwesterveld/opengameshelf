@@ -32,7 +32,7 @@ def download(item):
     pkg['resolved'] = 'file:/packages/' + path.name
 
 
-def build(work):
+def build(work, *, disposable=False):
     # Download only data, never interpret package scripts with network access.
     packages = work.parent / 'packages'
     packages.mkdir()
@@ -47,15 +47,26 @@ def build(work):
     closure = sp.check_output(['nix-store', '-qR', *tools.values()], env=ENV, text=True)
     cmd = [shutil.which('bwrap'), '--unshare-all', '--unshare-user', '--disable-userns', '--new-session',
            '--die-with-parent', '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
-           '--bind', work, '/work', '--ro-bind', packages, '/packages', '--chdir', '/work']
+           '--ro-bind', packages, '/packages', '--chdir', '/work']
+    prepare = ''
+    if disposable:
+        cmd.extend(['--ro-bind', work, '/source', '--size', '1073741824', '--tmpfs', '/work'])
+        prepare = '''node -e 'require("fs").cpSync("/source","/work",{recursive:true})'; '''
+    else:
+        cmd.extend(['--bind', work, '/work'])
     cmd.extend(['--ro-bind', packages / 'hosts', '/etc/hosts'])
     for path in closure.splitlines():
         cmd.extend(['--ro-bind', path, path])
     for name, path in tools.items():
         cmd.extend(['--symlink', path, '/usr/bin/env' if name == 'env' else '/bin/' + name])
-    cmd.extend(['--', '/bin/sh', '-ec', 'npm ci --ignore-scripts --offline --no-audit --no-fund; '
+    cmd.extend(['--', '/bin/sh', '-ec', prepare + 'npm ci --ignore-scripts --offline --no-audit --no-fund; '
                 'npm test; npm run build'])
-    with sp.Popen(cmd, env=dict(PATH='/bin:/usr/bin', HOME='/tmp', CI='true'),
+    env = dict(PATH='/bin:/usr/bin', HOME='/tmp', CI='true')
+    if disposable:
+        sp.run(cmd, env=env, cwd=work.parent, stdin=sp.DEVNULL, stdout=sp.DEVNULL,
+               stderr=sp.DEVNULL, check=True, timeout=300)
+        return
+    with sp.Popen(cmd, env=env,
                   stdin=sp.DEVNULL, stdout=sp.PIPE, stderr=sp.STDOUT, cwd=work.parent) as child:
         for line in child.stdout:
             print('build:', ascii(line.rstrip()), flush=True)
