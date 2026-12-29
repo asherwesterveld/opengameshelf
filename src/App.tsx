@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { match, jumps, points } from "./engine/games";
+import { Race, Die } from "./Race";
+import { match, points } from "./engine/games";
 const roll = () => Math.floor(Math.random() * 6) + 1;
 const rows = [
   "Evens · sum",
@@ -27,7 +28,7 @@ export function Table({
 }) {
   const { totals, cards, turn, done } = match(kind, log, seats),
     p = turn % seats;
-  const symbols = ["◆", "○", "▲", "■"];
+
   const best = Math.max(...totals);
   const leaders = totals.flatMap((v, i) => (v === best ? [i + 1] : []));
   const [dice, setDice] = useState<number[]>(hand?.dice ?? []),
@@ -36,9 +37,6 @@ export function Table({
   const active = !done && !!play;
   return (
     <>
-      <div>
-        {totals.map((v, i) => `${symbols[i]} P${i + 1}: ${v}`).join(" · ")}
-      </div>
       <div role="status" id="status">
         {done ? (
           <span id="winner">
@@ -53,40 +51,37 @@ export function Table({
         )}
       </div>
       {kind === "race" ? (
-        <>
-          {log && `Last roll: ${log.at(-1)}`}
-          <div className="track">
-            {Array.from({ length: 36 }, (_, i) => {
-              const row = 5 - Math.floor(i / 6),
-                n = row * 6 + (row % 2 ? 6 - (i % 6) : (i % 6) + 1),
-                jump = jumps[n];
-              return (
-                <div key={n} className={!jump ? "" : jump > n ? "up" : "down"}>
-                  {n}
-                  {jump ? (jump > n ? "↑" : "↓") + jump : ""}
-                  <b>
-                    {totals.map((v, i) => (v === n ? symbols[i] : "")).join("")}
-                  </b>
-                </div>
-              );
-            })}
-          </div>
-          {active && (
-            <button id="roll" onClick={() => play?.(log + roll())}>
-              Roll die
-            </button>
-          )}
-        </>
+        <Race
+          totals={totals}
+          log={log}
+          play={active ? () => play?.(log + roll()) : undefined}
+        />
       ) : (
         <>
-          {log && <p>Last hand: {log.slice(-5).split("").join(" · ")}</p>}
+          {log && (
+            <div className="last-hand">
+              <span>
+                P{((turn - 1) % seats) + 1} ·{" "}
+                {rows[+log.at(-6)!].split(" ·")[0]}
+              </span>
+              {log
+                .slice(-5)
+                .split("")
+                .map((v, i) => (
+                  <span key={i} aria-label={v}>
+                    <Die n={+v} />
+                  </span>
+                ))}
+            </div>
+          )}
           {active && (
             <>
-              <div className="dice">
+              <div className="dice" aria-label="Hold dice between rolls">
                 {dice.map((v, i) => (
                   <button
                     key={i}
                     id={"die" + i}
+                    aria-label={`Die ${i + 1}: ${v}, ${held[i] ? "release" : "hold"}`}
                     aria-pressed={!!held[i]}
                     className={held[i] ? "" : "alt"}
                     onClick={() => {
@@ -96,7 +91,8 @@ export function Table({
                       onHand?.({ held: next, dice, rolls });
                     }}
                   >
-                    {v}
+                    <Die n={v} />
+                    <span>{held[i] ? "Held" : "Hold"}</span>
                   </button>
                 ))}
               </div>
@@ -116,7 +112,18 @@ export function Table({
               </button>
             </>
           )}
-          <div className="scores">
+          <div
+            className="ledger"
+            style={{
+              gridTemplateColumns: `minmax(0,1fr) repeat(${seats}, minmax(28px,12%))`,
+            }}
+          >
+            <b>Scorecard</b>
+            {totals.map((_, i) => (
+              <b key={i} className={!done && p === i ? "turn" : ""}>
+                P{i + 1}
+              </b>
+            ))}
             {rows.map((r, i) => (
               <button
                 key={i}
@@ -124,13 +131,31 @@ export function Table({
                 disabled={!active || !rolls || i in cards[p]}
                 onClick={() => play?.(log + i + dice.join(""))}
               >
-                {r}　{cards.map((c) => c[i] ?? "–").join(" / ")}{" "}
-                {active && rolls > 0 && !(i in cards[p])
-                  ? " → " + points(dice)[i]
-                  : ""}
+                <span>{r}</span>
+                {cards.map((c, j) => {
+                  const option = active && rolls > 0 && j === p && !(i in c);
+                  return (
+                    <strong key={j} className={option ? "option" : ""}>
+                      {option ? "+" + points(dice)[i] : (c[i] ?? "–")}
+                    </strong>
+                  );
+                })}
               </button>
             ))}
+            <b>Total</b>
+            {totals.map((score, j) => (
+              <b key={j} className={done && score === best ? "turn" : ""}>
+                {score}
+              </b>
+            ))}
           </div>
+          {active && (
+            <p>
+              {rolls
+                ? "Tap a die to hold it. Pick a highlighted score to end your turn."
+                : "Roll up to three times per turn. Fill each row once."}
+            </p>
+          )}
         </>
       )}
     </>

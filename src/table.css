@@ -1,0 +1,275 @@
+#panel:has(.race-game),
+#panel:has(.ledger) {
+  --gold: #ffd178;
+}
+.play:has(.race-game, .ledger) h2 {
+  font-size: clamp(25px, 7vw, 36px);
+  margin: 6px 0;
+}
+.play:has(.race-game, .ledger) > p:first-of-type {
+  font-size: 14px;
+  line-height: 1.3;
+  margin-bottom: 8px;
+}
+.race-board {
+  display: block;
+  background: #3d392d;
+  border-radius: 14px;
+  box-shadow: 0 4px #100f0d;
+  width: min(100%, 52svh);
+  margin: 10px auto;
+}
+.players,
+.race-controls,
+.last-hand {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.players span {
+  font: 600 clamp(11px, 3.3vw, 15px) system-ui;
+  border-bottom: 3px solid;
+  padding: 4px 0;
+  flex: 1;
+  text-align: center;
+  background: #292e2c;
+  border-radius: 6px;
+}
+.race-controls {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.race-controls #roll {
+  flex: 1;
+  min-height: 55px;
+  font-size: 18px;
+  box-shadow: inset 0 -4px #b27f38;
+}
+.last-roll {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  color: #f3dfb8;
+  font-size: 13px;
+  background: #30342d;
+  padding: 6px 9px;
+}
+.pip {
+  width: 40px;
+  display: block;
+  margin: auto;
+}
+.last-hand {
+  justify-content: center;
+  color: #d5cbb2;
+  font-size: 14px;
+}
+.last-hand .pip {
+  width: 24px;
+}
+.race-game summary {
+  color: #bece92;
+  cursor: pointer;
+  padding: 14px 0;
+  min-height: 44px;
+}
+.dice button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 0;
+  font-size: 12px;
+  border: 2px solid transparent;
+  min-height: 70px;
+}
+.dice button[aria-pressed="true"] {
+  border-color: #ffd479;
+  background: #3c3928;
+  color: #ffda87;
+  transform: translateY(-4px);
+}
+.dice .pip {
+  width: min(44px, 12vw);
+}
+.ledger {
+  display: grid;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+  margin: 14px 0;
+  text-align: center;
+}
+.ledger button {
+  font-size: clamp(12px, 3.2vw, 15px);
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1/-1;
+  align-items: center;
+  min-height: 46px;
+  border-radius: 6px;
+  padding: 0;
+  background: #313730;
+  color: #ece2cc;
+}
+.ledger span,
+.ledger > b:first-child {
+  text-align: left;
+  padding-left: 7px;
+}
+.ledger .option {
+  background: var(--gold);
+  color: #332819;
+  padding: 8px 0;
+  border-radius: 6px;
+}
+.ledger .turn {
+  color: var(--gold);
+}
+.ledger > b {
+  padding: 6px 0;
+}
+.ledger button:not(:disabled):hover {
+  background: #494c36;
+}
+@media (max-height: 840px) {
+  body:has(.race-game, .ledger) header {
+    padding: 9px 0;
+  }
+  body:has(.race-game, .ledger) main {
+    padding-top: 10px;
+  }
+  .play:has(.race-game, .ledger) #status {
+    margin: 4px 0;
+  }
+}
+#grid button.fresh {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+#grid button.win-cell {
+  background: #ffe0a3;
+  color: #432e21;
+  box-shadow: inset 0 -5px #d79942;
+}
+#grid:has(.red) button:empty {
+  background: radial-gradient(circle, #636656 3px, transparent 4px), #30342e;
+}
+#grid:has(.red) button:not(:empty) {
+  font-weight: bold;
+  font-size: clamp(32px, 9vw, 48px);
+}
+#winner {
+  display: block;
+  border: 1px solid #c89d52;
+  padding: 10px;
+  text-align: center;
+  border-radius: 12px;
+  background: #393324;
+}
+.race-controls #roll {
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.bank.market {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  justify-content: center;
+  padding: 16px 0;
+}
+.market button {
+  background: #efe0bc;
+  border: 2px solid #b2976c;
+  box-shadow: 0 4px #9f8455;
+  width: 100%;
+  max-width: 88px;
+  justify-self: center;
+  padding: 6px 0;
+  color: #313130;
+  border-radius: 6px;
+  font-size: 21px;
+}
+.market button:disabled {
+  background: #c7bb9f;
+  color: #483e35;
+}
+.market button:enabled {
+  border-color: #ffbc32;
+  box-shadow:
+    0 0 0 1px #ffbc32,
+    0 6px #b47514;
+  transform: translateY(-6px);
+}
+.market button:enabled:hover {
+  transform: translateY(-10px);
+}
+.market svg {
+  display: block;
+  fill: #a54233;
+  max-height: 100px;
+  width: 100%;
+  height: 80px;
+}
+.market button:nth-child(even) svg {
+  fill: #28615e;
+}
+.bank.stones,
+.stone-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  gap: 7px;
+}
+.basin {
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  background: #242826;
+  box-shadow: inset 0 5px 10px #0007;
+  border: 4px solid #705a42;
+  border-radius: 48px;
+  min-height: 160px;
+  padding: 12px 0;
+  color: #b4ad94;
+  font-size: 14px;
+}
+.basin i {
+  display: block;
+  width: 55%;
+  height: 40px;
+  background: radial-gradient(
+    ellipse at 28% 21%,
+    #f7f8cf,
+    #a6ceb7 18%,
+    #447775 65%,
+    #1c3939
+  );
+  border-radius: 65% 46% 60% 47%;
+  box-shadow: 0 4px 5px #101714;
+}
+.basin i:nth-child(even) {
+  transform: rotate(12deg);
+  background: radial-gradient(
+    ellipse at 28% 21%,
+    #fff1c9,
+    #dfb681 22%,
+    #99503b 66%,
+    #54251b
+  );
+}
+.stone-actions {
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  align-items: start;
+}
+.stone-actions button {
+  padding: 8px 0;
+  text-transform: capitalize;
+}
+.stone-actions button:disabled {
+  opacity: 0.55;
+}

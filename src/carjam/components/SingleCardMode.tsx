@@ -1,3 +1,4 @@
+import {parked,restore,slot} from '../parking';
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { DIFFICULTY_META, HERO_ID, applyMove } from '../engine/catalog';
 import type { SolveRecord } from '../engine/progress';
@@ -62,7 +63,8 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
   previousSolve,
 }) => {
   const [playBoard, setPlayBoard] = useState<Board | null>(null);
-  const [playerMoves, setPlayerMoves] = useState(0);
+  const [slides, setSlides] = useState('');
+  const playerMoves = slides.length / 2;
   const [hintsUsed, setHintsUsed] = useState(0);
   const [viewedSolution, setViewedSolution] = useState(false);
   const [highlightedId, setHighlightedId] = useState<VehicleId | undefined>(
@@ -78,10 +80,11 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
 
   if (card && card.id !== lastCardId) {
     setLastCardId(card.id);
-    setPlayBoard(card.board);
-    setPlayerMoves(0);
-    setHintsUsed(0);
-    setViewedSolution(false);
+    const saved = restore(card.board, card.code, parked());
+    setPlayBoard(saved?.board ?? card.board);
+    setSlides(saved?.log ?? '');
+    setHintsUsed(saved?.hints ?? 0);
+    setViewedSolution(saved?.peek ?? false);
     setHighlightedId(undefined);
     setSolvedCopied(false);
     setPrevSharedCopied(false);
@@ -95,6 +98,18 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
   const usedAssistance = hintsUsed > 0 || viewedSolution;
   const isOptimalSolve = Boolean(card && isSolved && playerMoves === card.moveCount);
   const isCleanOptimal = Boolean(isOptimalSolve && !usedAssistance);
+
+  // Keep the original code for sharing. Replay only verified slides on this device.
+  useEffect(() => {
+    if (!card || card.id !== lastCardId) return;
+    try {
+      if (isSolved || (!slides && !viewedSolution) || slides.length > 4096) {
+        if (parked()?.code === card.code) localStorage.removeItem(slot);
+      } else {
+        localStorage.setItem(slot, JSON.stringify({code:card.code, log:slides, hints:hintsUsed, peek:viewedSolution}));
+      }
+    } catch { /* private browsing should not prevent play */ }
+  }, [card, lastCardId, slides, hintsUsed, viewedSolution, isSolved]);
 
   // Strict tracking: only unassisted solves (0 hints, no solution peek) count toward progress
   useEffect(() => {
@@ -121,7 +136,7 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
   const handleResetBoard = () => {
     if (!card) return;
     setPlayBoard(card.board);
-    setPlayerMoves(0);
+    setSlides('');
     setHintsUsed(0);
     setViewedSolution(false);
     setHighlightedId(undefined);
@@ -139,7 +154,7 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
       }),
     };
     setPlayBoard(nextBoard);
-    setPlayerMoves((m) => m + 1);
+    setSlides(log => log + vehicleId + newPos);
     setHighlightedId(undefined);
   };
 
@@ -149,8 +164,10 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
       playerMoves === 0 ? card.moves[0] : solveBoard(displayedBoard).moves[0];
     if (!nextMove) return;
 
-    setPlayBoard(applyMove(displayedBoard, nextMove));
-    setPlayerMoves((m) => m + 1);
+    const next = applyMove(displayedBoard, nextMove);
+    const car = next.vehicles.find(v => v.id === nextMove.vehicleId)!;
+    setPlayBoard(next);
+    setSlides(log => log + car.id + (car.orientation === 'H' ? car.col : car.row));
     setHintsUsed((h) => h + 1);
     setHighlightedId(nextMove.vehicleId);
   };
