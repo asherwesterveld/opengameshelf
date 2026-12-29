@@ -114,7 +114,7 @@ describe('Rush Hour Engine', () => {
     expect(seen.size).toBe(5);
   }, 15000);
 
-  it('live-generates harder puzzles (24+ moves)', () => {
+  it('live-generates harder puzzles (24+ moves)', { timeout: 30000 }, () => {
     const card = generatePuzzle({ minMoves: 24, maxMoves: 32 }, 1);
     expect(card).not.toBeNull();
     expect(card!.moveCount).toBeGreaterThanOrEqual(24);

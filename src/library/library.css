@@ -292,3 +292,8 @@
 @media (min-width: 880px) {
   .game-library .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.play-types,.shortcuts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.game-library .play-types button,.shortcuts button{min-height:44px;border:1px solid #756653;background:#28241f;color:#ebdbb2;font-size:.9rem;padding:8px 12px;border-radius:22px}
+.game-library .play-types [aria-pressed=true],.game-library button.preferred{background:#fabd2f;color:#1d2021;border-color:#fabd2f}
+.shortcuts small{align-self:center;color:#b8bb26}
+.bank{display:flex;flex-wrap:wrap;gap:6px;margin:1em 0}.bank b{background:#ebdbb2;color:#282828;border-radius:6px;padding:12px 8px}

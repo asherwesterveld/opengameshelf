@@ -59,7 +59,7 @@ function progress() {
       try {
         if (id === "solo") solo(data.level, data);
         else if (id === "triplet") localTriplet(data.log);
-        else if (id === "race" || id === "dice")
+        else if (id === "race" || id === "dice" || rules[id])
           table(id, data.log, null, data.seats, data.hand);
         else challenge(id, data.seed, data.actions);
       } catch {
@@ -110,11 +110,12 @@ function table(id, log, key, seats = 2, hand) {
     $("extra").innerHTML =
       `<label for=key>Game key</label><input readonly id=key><p>Save and send this key once in a separate trusted channel. Open only the latest turn. Play with friends: rolls are not verified.</p>`;
     $("key").value = key;
+    keyButton();
     $("key").onclick = () => $("key").select();
   }
   function draw(history, play) {
     root.render(
-      createElement(Table, {
+      createElement(rules[id] ? RuleTable : Table, {
         key: history,
         kind: id,
         log: history,
@@ -160,16 +161,23 @@ function table(id, log, key, seats = 2, hand) {
   }
   draw(log, next);
 }
-function challenge(id, seed, actions = []) {
+function challenge(id, seed, actions = [], edition) {
   function remember(action) {
     actions.push(action);
-    checkpoint(id, { actions, seed });
+    if (!edition) checkpoint(id, { actions, seed });
   }
-  panel(id, "Solo · Challenge " + seed);
+  panel(
+    id,
+    edition ? `Daily · ${edition.date} UTC` : "Solo · Challenge " + seed,
+  );
   $("panel").innerHTML =
     "<div id=status role=status></div><div id=grid class=compact></div>";
   $("extra").innerHTML = "<button id=again class=alt>New challenge</button>";
-  $("again").onclick = () => challenge(id, (seed % 256) + 1);
+  if (edition) $("again").textContent = "Replay daily";
+  $("again").onclick = () =>
+    edition
+      ? challenge(id, seed, [], edition)
+      : challenge(id, (seed % 256) + 1);
   let state = seed;
   function pick(n) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -184,6 +192,21 @@ function challenge(id, seed, actions = []) {
   }
   const status = (s) => ($("status").textContent = s);
   function finish(s) {
+    if (edition) {
+      status(s);
+      let tail = "";
+      if (edition.day === daily().day)
+        try {
+          const next = record(streak(), edition.day);
+          localStorage.setItem(streakKey, JSON.stringify(next));
+          tail = ` · ${next.streak} day streak`;
+        } catch {
+          fail("Streak not saved on this device.");
+        }
+      return output(
+        `${catalog[id][0]} · ${edition.date} UTC · ${s}${tail}\n${link("daily-" + edition.date)}`,
+      );
+    }
     saves.finish(id);
     status(s);
     output(`${catalog[id][0]} · ${s}\n${link(id + "-" + seed)}`);
@@ -344,9 +367,14 @@ function duel(mode, props = {}) {
   root.render(createElement(Duel, { mode, ...props }));
 }
 import { Table } from "./App";
-import { sonar, trail, draft, hints, match } from "./engine/games";
+import { RuleTable } from "./RuleTable";
+import { play as match, rules, daily, record } from "./engine/play";
+import { sonar, trail, draft, hints } from "./engine/games";
 let root;
 const catalog = {
+  ...Object.fromEntries(
+    Object.entries(rules).map(([id, r]) => [id, [r.name, r.description, "◆"]]),
+  ),
   race: [
     "Snakes & Ladders",
     "Roll to 36. Climb green ladders, slide down red snakes and bounce back on overshoots.",
@@ -426,6 +454,60 @@ $("home").onclick = home;
 function art(duo) {
   return `<div aria-hidden=true class="art ${duo ? "duo" : ""}"><i>${Array.from("101010101", (v) => `<b class="${+v ? "on" : ""}"></b>`).join("")}</i></div>`;
 }
+const streakKey = "ogs:daily:v1";
+function streak() {
+  try {
+    const v = JSON.parse(localStorage.getItem(streakKey));
+    if (
+      v &&
+      [v.day, v.streak, v.best].every(Number.isSafeInteger) &&
+      v.streak > 0 &&
+      v.best >= v.streak
+    )
+      return v;
+  } catch {}
+  return null;
+}
+function shortcuts() {
+  const today = daily(),
+    last = streak();
+  const bar = document.createElement("div");
+  bar.className = "shortcuts";
+  bar.innerHTML = `<button id=daily>${last?.day === today.day ? "✓ Replay" : "Daily"} · ${catalog[today.id][0]}</button><button id=join>Join a game</button><small>${last && today.day - last.day <= 1 ? last.streak : 0} day streak · best ${last?.best || 0} · UTC</small>`;
+  document.querySelector(".library-tools").before(bar);
+  $("daily").onclick = () => {
+    const d = daily();
+    challenge(d.id, d.seed, [], d);
+  };
+  $("join").onclick = () => {
+    show(
+      `<div class=play><h2>Join a game</h2><label for=invite>Paste a turn link or live invitation from a friend</label><textarea id=invite maxlength=18000></textarea><button id=openInvite>Continue</button></div>`,
+    );
+    $("openInvite").onclick = () => {
+      const fragment = $("invite").value.trim().split("#").pop();
+      if (!/^(?:[dgt]1\.|join\.)[A-Za-z0-9._-]+$/.test(fragment))
+        return fail("Paste a complete game link.");
+      location.hash = fragment;
+    };
+  };
+}
+function keyButton() {
+  const input = $("key"),
+    btn = document.createElement("button");
+  btn.textContent = "Copy key separately";
+  btn.id = "copyKey";
+  btn.className = "alt";
+  input.after(btn);
+  btn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      btn.textContent = "Key copied";
+    } catch {
+      input.select();
+      btn.textContent = "Copy selected key";
+    }
+  };
+}
 function shelf() {
   show(
     `<h1>Pick a game.</h1><p>Play on your own, pass a turn in chat, or meet on the same network.</p><div class=shelf><article>${art(false)}<small>01 / Solo puzzle</small><h2>Green Light</h2><p>Light up the whole junction. Send your score and challenge a friend.</p><button id=solo>Play solo →</button></article><article>${art(true)}<small>02 / Two players</small><h2>Triplet</h2><p>Claim three in a row on a four-by-four board. Diagonals count.</p><div class=row><button id=local>Pass & play</button><button id=mail>By message</button><button id=live class=alt>Live nearby</button></div></article><article><small>Two players · Hidden moves</small><div class=stamp>◇ ◆</div><h2>Tide Vault</h2><p>Choose in secret. Reveal once both players have locked in.</p><div class=row><button id=duel>Pass & play</button><button id=duelMail class=alt>By message</button><button id=duelLive class=alt>Live nearby</button></div></article>${Object.entries(
@@ -433,7 +515,7 @@ function shelf() {
     )
       .map(
         ([id, [name, desc, icon]]) =>
-          `<article><small>${["dice", "race"].includes(id) ? "2–4 players" : "Solo challenge"}</small><div class=stamp>${icon}</div><h2>${name}</h2><p>${desc}</p>${["dice", "race"].includes(id) ? `<label>Players <select id=${id}Seats><option>2</option><option>3</option><option>4</option></select></label>` : ""}<div class=row><button id=${id}>${["dice", "race"].includes(id) ? "Pass & play" : "Play solo →"}</button>${["dice", "race"].includes(id) ? `<button class=alt id=${id}Mail>By message</button><button class=alt id=${id}Live>Live nearby</button>` : ""}</div></article>`,
+          `<article><small>${["dice", "race"].includes(id) ? "2–4 players" : rules[id] ? "2 players" : "Solo challenge"}</small><div class=stamp>${icon}</div><h2>${name}</h2><p>${desc}</p>${["dice", "race"].includes(id) ? `<label>Players <select id=${id}Seats><option>2</option><option>3</option><option>4</option></select></label>` : ""}<div class=row><button id=${id}>${rules[id] || ["dice", "race"].includes(id) ? "Pass & play" : "Play solo →"}</button>${rules[id] || ["dice", "race"].includes(id) ? `<button class=alt id=${id}Mail>By message</button><button class=alt id=${id}Live>Live nearby</button>` : ""}</div></article>`,
       )
       .join(
         "",
@@ -450,12 +532,14 @@ function shelf() {
   for (const id of Object.keys(catalog)) {
     if ($(id + "Mail")) {
       $(id + "Live").onclick = () => live(id);
-      $(id + "Seats").onchange = () => {
-        $(id + "Live").hidden = $(id + "Seats").value !== "2";
-      };
+      if (!rules[id])
+        $(id + "Seats").onchange = () => {
+          $(id + "Live").hidden = $(id + "Seats").value !== "2";
+        };
       $(id + "Mail").onclick = () =>
-        table(id, "", pack(random(32)), +$(id + "Seats").value);
-      $(id).onclick = () => table(id, "", null, +$(id + "Seats").value);
+        table(id, "", pack(random(32)), rules[id] ? 2 : +$(id + "Seats").value);
+      $(id).onclick = () =>
+        table(id, "", null, rules[id] ? 2 : +$(id + "Seats").value);
     } else $(id).onclick = () => challenge(id, random(1)[0] + 1);
   }
   $("solo").onclick = () => solo(1);
@@ -470,6 +554,7 @@ function shelf() {
   $("veil").onclick = () => expansion("veil");
   $("orbit").onclick = () => expansion("orbit");
   renderLibrary();
+  shortcuts();
   progress();
 }
 function output(text, label = "Share result") {
@@ -670,6 +755,7 @@ function mail(log = "", key = pack(random(32))) {
   $("extra").innerHTML =
     `<label for=key>Game key · save for every turn</label><input readonly id=key><p>Send this key once through a separate trusted channel. Anyone with it can read or make moves. Use only the latest link.</p>`;
   $("key").value = key;
+  keyButton();
   $("key").onclick = () => $("key").select();
   function render() {
     board(log, true, async (next) => {
@@ -710,7 +796,7 @@ function unlock(f) {
         ),
       );
       if (generic) {
-        const m = /^(race|dice)([34]?):([0-6]+)$/.exec(log);
+        const m = /^([a-z]{1,16})([34]?):([0-6]+)$/.exec(log);
         if (!m) throw Error();
         const seats = Number(m[2] || 2);
         match(m[1], m[3], seats);
@@ -726,9 +812,22 @@ function unlock(f) {
     }
   };
 }
-function live(id) {
+function parseInvite(text) {
+  const m =
+    /^join\.([a-z]{1,16})\.([0-9a-f]{0,512})\.([a-zA-Z0-9_-]{1,15000})$/.exec(
+      text.split("#").pop(),
+    );
+  if (!m) throw Error();
+  const [, id, history, code] = m;
+  if (id === "triplet") replay(history);
+  else if (id === "duel") {
+    if (history) throw Error();
+  } else match(id, history);
+  return { id, history, code };
+}
+function live(id, start = "", offer = "") {
   const classic = id === "triplet";
-  const label = id + "1";
+  const label = id + "1" + (start ? ":" + start : "");
   const title = classic
     ? "Triplet"
     : id === "duel"
@@ -738,22 +837,43 @@ function live(id) {
   clear();
   const token = epoch;
   show(
-    `<div class=play><small>Live nearby · WebRTC · Two players</small><h2>${title}</h2><p>Stay on this page. One player creates an invite. The other pastes it below and sends back the answer. Use a trusted chat: codes may reveal network addresses.</p><button id=host>Create invite</button><section id=send></section><label id=prompt for=signal>Or paste an invite</label><textarea id=signal maxlength=16000></textarea><button id=apply>Join game</button><p>No relay. If the connection fails, try By message instead.</p></div>`,
+    `<div class=play><small>Live nearby · WebRTC · Two players</small><h2>${title}</h2><p>Stay on this page. Send the invite link to a friend. They open it, tap Join game and send the answer back. Paste the answer here. Use a trusted chat: codes may reveal network addresses.</p><button id=host>Create invite</button><section id=send></section><label id=prompt for=signal>Or paste an invite</label><textarea id=signal maxlength=16000></textarea><button id=apply>Join game</button><p>No relay. If the connection fails, try By message instead.</p></div>`,
   );
   let host = false,
-    log = "";
+    log = start;
+  if (offer) {
+    $("signal").value = offer;
+    $("host").hidden = true;
+    $("prompt").textContent =
+      `Invite received${start ? " · resume after " + start.length / step + " moves" : ""}. Join only if you trust the sender.`;
+    try {
+      history.replaceState(null, "", location.href.split("#")[0]);
+    } catch {}
+  }
   function stop() {
     if (epoch !== token) return;
+    const complete =
+      log && (classic ? replay(log).result : match(id, log).done);
     clear();
+    if (complete) return;
     show(
-      "<h2>Connection ended</h2><p>Return to the shelf to try a new invite or play by message.</p>",
+      `<h2>Connection ended</h2><p>${log && host ? "Invite your friend back from your last recorded turn. Unbanked dice reset." : log ? "Ask the host for a fresh link to continue." : "Try another invite or play by message."}</p>${host && log ? "<button id=reconnect>Reconnect from last move</button>" : ""}<button id=retry>Start new connection</button>`,
     );
+    if ($("reconnect"))
+      $("reconnect").onclick = () => {
+        live(id, log);
+        $("host").click();
+      };
+    $("retry").onclick = () => live(id);
   }
   function connect() {
     const peer = (pc = new RTCPeerConnection({ iceServers: [] }));
     peer.onconnectionstatechange = () => {
-      if (["failed", "closed", "disconnected"].includes(peer.connectionState))
-        stop();
+      if (peer.connectionState === "disconnected")
+        setTimeout(() => {
+          if (peer.connectionState === "disconnected") stop();
+        }, 8000);
+      if (["failed", "closed"].includes(peer.connectionState)) stop();
     };
     return peer;
   }
@@ -790,7 +910,7 @@ function live(id) {
       if (classic) board(log, myTurn(), send);
       else
         root.render(
-          createElement(Table, {
+          createElement(rules[id] ? RuleTable : Table, {
             key: log,
             kind: id,
             log,
@@ -836,7 +956,8 @@ function live(id) {
       });
     if (epoch !== token || !$("signal")) return;
     output(
-      pack(enc.encode(peer.localDescription.sdp)),
+      (host ? link(`join.${id}.${start}.`) : "") +
+        pack(enc.encode(peer.localDescription.sdp)),
       host ? "Send invite" : "Send answer",
     );
     $("signal").value = "";
@@ -867,7 +988,17 @@ function live(id) {
     if (!code) return fail("Paste a connection code first.");
     busy();
     try {
-      const sdp = new TextDecoder().decode(unpack(code));
+      let payload = code;
+      if (!host && code.includes(".")) {
+        const invite = parseInvite(code);
+        if (invite.id !== id) throw Error();
+        if (invite.history !== start) {
+          live(id, invite.history, invite.code);
+          return;
+        }
+        payload = invite.code;
+      }
+      const sdp = new TextDecoder().decode(unpack(payload));
       if (!sdp.includes("m=application ") || /\nm=(audio|video)/.test(sdp))
         throw Error();
       const peer = host ? pc : connect();
@@ -887,6 +1018,29 @@ function live(id) {
 function route() {
   clear();
   const f = location.hash.slice(1);
+  if (/^daily-20\d\d-\d\d-\d\d$/.test(f)) {
+    const date = f.slice(6),
+      time = Date.parse(date);
+    if (
+      !Number.isFinite(time) ||
+      daily(time).date !== date ||
+      time > Date.now()
+    ) {
+      shelf();
+      return fail("This daily is not available.");
+    }
+    const d = daily(time);
+    return challenge(d.id, d.seed, [], d);
+  }
+  if (f.startsWith("join.")) {
+    try {
+      const invite = parseInvite(f);
+      return live(invite.id, invite.history, invite.code);
+    } catch {
+      shelf();
+      return fail("Invalid live invitation. Ask for a new one.");
+    }
+  }
   if (f.startsWith("d1.")) duel("mail", { fragment: f });
   else if (f === "veil") expansion("veil");
   else if (/^orbit([1-4])?$/.test(f)) expansion("orbit", +(f.slice(5) || 1));

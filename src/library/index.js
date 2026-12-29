@@ -1,8 +1,11 @@
+import { rules, available, modes } from '../engine/play';
+import { native } from '../platform';
 import { cardArt, heroArt } from './art.js';
 import './library.css';
 
 // The launch IDs are the integration contract with shelf.js; do not recreate these nodes.
 const catalog = {
+  ...Object.fromEntries(Object.keys(rules).map(id=>[id,[id,'Strategy','2 players',[2],id==='edges'?'gold':'teal']])),
   'green-light': ['solo', 'Puzzles', 'Solo', [1], 'olive'],
   triplet: ['local', 'Strategy', '2 players', [2], 'rust'],
   'tide-vault': ['duel', 'Strategy', '2 players', [2], 'teal', 'Hidden moves'],
@@ -47,15 +50,16 @@ function decorateCard(card, key, details, number) {
   const primary = card.querySelector(action === 'a' ? action : `#${action}`);
   primary?.classList.add('library-launch');
   if (primary?.parentElement !== card) primary?.parentElement.classList.add('library-actions');
-  return { card, key, label, category, seats, searchText: card.textContent.toLowerCase() };
+  return { card, action, key, label, category, seats, searchText: card.textContent.toLowerCase() };
 }
 
 function readPrefs() {
-  const fresh = { q: '', category: '', players: '', favoritesOnly: false, favorites: [] };
+  const fresh = { mode:'all', q: '', category: '', players: '', favoritesOnly: false, favorites: [] };
   try {
     const saved = JSON.parse(localStorage.getItem('ogs:library:v1') || 'null');
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return fresh;
     return {
+      mode: typeof saved.mode==='string' && Object.hasOwn(modes,saved.mode)?saved.mode:'all',
       q: typeof saved.q === 'string' ? saved.q.slice(0, 150) : '',
       category: typeof saved.category === 'string' ? saved.category : '',
       players: ['1', '2', '3', '4'].includes(saved.players) ? saved.players : '',
@@ -96,6 +100,7 @@ function addFilters(library, shelf, cards, prefs) {
   const tools = element('section', 'library-tools');
   tools.setAttribute('aria-labelledby', 'library-browse');
   tools.innerHTML = `<div class="library-tools-head"><h2 id="library-browse">Browse games</h2><button type="button" class="library-favorites" aria-pressed="false" aria-label="Favorites only">★ Favorites only</button></div>
+    <div class="play-types" role="group" aria-label="Play type">${Object.entries(modes).map(([id,label])=>`<button type="button" data-mode="${id}">${label}</button>`).join('')}</div>
     <div class="library-filters">
       <div class="library-field library-search"><label for="library-search">Search games</label><input id="library-search" type="search" placeholder="Titles, clues, or modes" maxlength="150" autocomplete="off"></div>
       <div class="library-field"><label for="library-category">Category</label><select id="library-category"><option value="">All categories</option></select></div>
@@ -125,13 +130,31 @@ function addFilters(library, shelf, cards, prefs) {
   }
   function update() {
     const query = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    for(const btn of tools.querySelectorAll('[data-mode]'))btn.setAttribute('aria-pressed',String(btn.dataset.mode===prefs.mode));
+    const seatCount = prefs.mode === 'live' ? '2' : players.value;
     let count = 0;
     for (const entry of cards) {
       const match = (!category.value || category.value === entry.category)
-        && (!players.value || entry.seats.includes(Number(players.value)))
+        && available(entry.action,prefs.mode,Number(players.value),native)
         && (!prefs.favoritesOnly || prefs.favorites.includes(entry.key))
         && query.every(term => entry.searchText.includes(term));
       entry.card.hidden = !match;
+      const select = entry.card.querySelector('select');
+      if (select) {
+        if (entry.seats.includes(Number(seatCount))) {
+          if (!select.disabled) entry.freeSeatCount = select.value;
+          select.value = seatCount;
+          select.disabled = true;
+        } else if (select.disabled) {
+          select.value = entry.freeSeatCount;
+          select.disabled = false;
+        }
+        select.onchange();
+      }
+      for(const b of entry.card.querySelectorAll('.row button')){
+        const mode=/live$/i.test(b.id)?'live':/mail$/i.test(b.id)?'mail':'local';
+        b.classList.toggle('preferred',mode===prefs.mode);
+      }
       if (match) count++;
     }
     const summary = `${count} ${count === 1 ? 'game' : 'games'}`;
@@ -142,6 +165,7 @@ function addFilters(library, shelf, cards, prefs) {
     empty.hidden = count > 0;
     shelf.hidden = count === 0;
   }
+  for(const btn of tools.querySelectorAll('[data-mode]'))btn.onclick=()=>{prefs.mode=btn.dataset.mode;persist();update()};
   search.addEventListener('input', () => { persist(); update(); });
   category.addEventListener('change', () => { persist(); update(); });
   players.addEventListener('change', () => { persist(); update(); });
@@ -152,7 +176,7 @@ function addFilters(library, shelf, cards, prefs) {
   });
   reset.addEventListener('click', () => {
     search.value = category.value = players.value = '';
-    prefs.favoritesOnly = false;
+    prefs.mode='all';prefs.favoritesOnly = false;
     persist();
     update();
     search.focus();
