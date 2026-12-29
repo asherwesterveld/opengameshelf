@@ -112,7 +112,8 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || req.method !== 'GET') return;
-  const path = url.pathname === '/' ? '/index.html' : url.pathname;
+  const routes=/*ROUTES*/{};
+  const path = routes[url.pathname.replace(/\/(index\.html)?$/,'')] || (url.pathname === '/' ? '/index.html' : url.pathname);
   if (!paths.has(path)) return;
   event.respondWith(serve(path, req));
 });

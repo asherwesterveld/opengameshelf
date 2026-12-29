@@ -16,7 +16,7 @@ async function checkLayout(page, width) {
   assert.equal(await page.locator('.shelf article:visible').count(), games.length + 1);
   assert.equal(await page.locator('.shelf article svg[aria-hidden="true"]').count(), games.length + 1);
   await page.getByRole('heading', { name: 'Car Jam', exact: true }).waitFor();
-  assert.equal(await page.getByRole('link', { name: /Open Car Jam/ }).getAttribute('href'), '/carjam.html');
+  assert.equal(await page.getByRole('link', { name: /Open Car Jam/ }).getAttribute('href'), '/carjam/');
   const layout = await page.locator('.shelf').evaluate(shelf => ({
     fits: document.documentElement.scrollWidth === window.innerWidth,
     columns: getComputedStyle(shelf).gridTemplateColumns.split(' ').length,

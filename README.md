@@ -2,6 +2,8 @@
 
 Account-free games for the web, installable PWA and [native projects](MOBILE.md). No game service or relay. Use Node 22+, `npm ci`, `npm test`, `npm run build`, `npm run preview`. Publish `dist/` at the root of an HTTPS origin. The first online install caches the shelf and Car Jam without fetching the binary puzzle database. Use the offline download in Car Jam to save that pack. Native builds include it. Offline availability does not save every match. `node portable.mjs` after building produces an optional single-file shelf demo, not the installable build; it links out for Car Jam.
 
+Every game title links to its own page (for example `/snakes-and-ladders/` and `/high-five/`). A plain game URL opens a new solo or local game; use the shelf to resume a save or choose a remote mode. Search also matches “Yahtzee” for High Five, a six-category variant. Print opens a paper board, worksheet or scorecard, never a private hand or turn link. Car Jam uses its own deck setup. See [deployment and self-hosted PR checks](deploy/README.md).
+
 | Game | Solo | Pass & play | Encrypted links | Live nearby |
 | --- | --- | --- | --- | --- |
 | Car Jam, Green Light, Echo Fleet, Mine Trail, Word Compass, Dial Lock, Twelve, Orbit Lines | Yes | — | — | — |
@@ -9,7 +11,7 @@ Account-free games for the web, installable PWA and [native projects](MOBILE.md)
 | Triplet, Tide Vault, Pebble Banks, Edge Market | — | 2 | 2 | 2 |
 | Snakes & Ladders, High Five | — | 2–4 | 2–4 | 2 |
 
-Car Jam includes a slide puzzle, generator, share codes, QR cards and a print studio at `/carjam.html?mode=print`. Solo challenges have shareable links; scores are self-reported. High Five is an original six-category dice game. The 36-space race ends after 512 rolls if nobody finishes; highest position wins.
+Car Jam includes a slide puzzle, generator, share codes, QR cards and a print studio at `/carjam/?mode=print`. Old `/carjam.html` links still work. Solo challenges have shareable links; scores are self-reported. High Five is an original six-category dice game. The 36-space race ends after 512 rolls if nobody finishes; highest position wins.
 
 Orbit Lines has four star paths with shareable results. Veil Run is a six-leg hidden-route duel: pass the phone before the other player sets traps. Neither game saves unfinished boards.
 

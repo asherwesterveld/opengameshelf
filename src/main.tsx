@@ -1,3 +1,4 @@
+import "./shell.css";
 import "./styles/app.css";
 import "./shelf.js";
 import {native} from './platform';

@@ -27,18 +27,25 @@ async function main() {
     assert.equal(await home.getAttribute('href'), '/');
     assert.equal((await db).ok(), true);
     await page.getByRole('button', { name: 'New Game', exact: true }).waitFor();
-    await page.waitForURL(url => url.pathname === '/carjam.html' && !!url.searchParams.get('code'));
+    await page.waitForURL(url => url.pathname === '/carjam/' && !!url.searchParams.get('code'));
+    for (const width of [1280,320,390]) {
+      await page.setViewportSize({width,height:800});
+      const rail = await page.locator('.workspace-rail').boundingBox();
+      const board = await page.locator('.single-board-svg').boundingBox();
+      assert(width>=1050 ? rail.x+rail.width<=board.x : rail.y+rail.height<=board.y);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Car Jam overflow at ${width}`);
+    }
     await page.getByRole('button', { name: 'About Car Jam and credits' }).click();
     const guide = page.getByRole('link', { name: /Read the 51-Move & Print Guide/ });
     assert.equal(await guide.getAttribute('href'), '/carjam/guide.html');
     await guide.click();
     await page.waitForURL(`${origin}/carjam/guide.html`);
     await page.getByRole('link', { name: 'Play Online', exact: true }).click();
-    await page.waitForURL(url => url.pathname === '/carjam.html');
+    await page.waitForURL(url => url.pathname === '/carjam/');
     await page.getByRole('button', { name: 'New Game', exact: true }).waitFor();
 
     await page.getByRole('button', { name: 'Bulk & Print', exact: true }).click();
-    await page.waitForURL(url => url.pathname === '/carjam.html' && url.searchParams.get('mode') === 'print');
+    await page.waitForURL(url => url.pathname === '/carjam/' && url.searchParams.get('mode') === 'print');
     await page.goto(`${entry}?mode=print&exact=1&count=1`);
     const print = page.getByRole('button', { name: /Print \(2 pg\)/ });
     const requestedTier = page.waitForResponse(r => r.url() === `${origin}/db/m01.bin` && r.ok());
@@ -55,11 +62,13 @@ async function main() {
     const printSheets = page.locator('.print-page');
     assert.equal(await printSheets.count(), 2);
     await printSheets.last().waitFor();
+    const pdf = await page.pdf({format:'Letter',preferCSSPageSize:true});
+    assert.equal(pdf.toString('latin1').match(/\/Type \/Page\b/g)?.length,2,'front and back');
     const printedQr = printSheets.first().getByRole('img', { name: /^QR code for / });
     await printedQr.waitFor();
     const puzzle = (await printedQr.getAttribute('aria-label')).replace('QR code for ', '');
     const puzzleUrl = new URL(puzzle);
-    assert.equal(puzzleUrl.origin + puzzleUrl.pathname, entry);
+    assert.equal(puzzleUrl.origin + puzzleUrl.pathname, `${origin}/carjam/`);
     assert.match(puzzleUrl.search, /^\?code=[A-Z0-9-]+$/);
     await page.emulateMedia({ media: 'screen' });
 

@@ -1,4 +1,6 @@
 import { defineConfig } from "vite";
+import { paths } from "./src/pages";
+import { mkdirSync, copyFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -7,6 +9,32 @@ export default defineConfig({
   build: { rollupOptions: { input: ["index.html", "carjam.html"] } },
   plugins: [
     react(),
+    {
+      name: "carjam-dev-page",
+      apply: "serve",
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (/^\/carjam(?:\/|\/index\.html)?(?:\?|$)/.test(req.url || "")) {
+            const query = (req.url || "").indexOf("?");
+            req.url = "/carjam.html" + (query < 0 ? "" : req.url!.slice(query));
+          }
+          next();
+        });
+      },
+    },
+    {
+      name: "game-pages",
+      apply: "build",
+      writeBundle() {
+        for (const [id, slug] of Object.entries(paths)) {
+          mkdirSync(`dist/${slug}`, { recursive: true });
+          copyFileSync(
+            id === "car" ? "dist/carjam.html" : "dist/index.html",
+            `dist/${slug}/index.html`,
+          );
+        }
+      },
+    },
     {
       name: "offline-shell",
       apply: "build",
@@ -24,6 +52,7 @@ export default defineConfig({
                 p,
               ),
           )
+          .filter((p) => p !== "/carjam/index.html")
           .sort();
         for (const [category, pattern] of [
           ["JavaScript", /^\/assets\/.+\.js$/],
@@ -38,6 +67,7 @@ export default defineConfig({
         const hash = createHash("sha256");
         const template = readFileSync("public/sw.js", "utf8");
         hash.update(template);
+        hash.update(JSON.stringify(paths));
         const database = createHash("sha256");
         const shards: Record<string, string> = {};
         let index = "";
@@ -59,9 +89,28 @@ export default defineConfig({
         writeFileSync(
           "dist/sw.js",
           template
+            .replace(
+              "/*ROUTES*/{}",
+              JSON.stringify(
+                Object.fromEntries(
+                  Object.entries(paths).map(([id, slug]) => [
+                    "/" + slug,
+                    id === "car" ? "/carjam.html" : "/index.html",
+                  ]),
+                ),
+              ),
+            )
             .replace("/*ASSETS*/", JSON.stringify(files).slice(1, -1))
             .replace("__BUILD__", hash.digest("hex").slice(0, 24))
-            .replace("/*DB*/null", JSON.stringify({ id: database.digest("hex"), bytes, index, shards })),
+            .replace(
+              "/*DB*/null",
+              JSON.stringify({
+                id: database.digest("hex"),
+                bytes,
+                index,
+                shards,
+              }),
+            ),
         );
       },
     },

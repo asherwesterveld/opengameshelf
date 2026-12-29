@@ -297,3 +297,20 @@
 .game-library .play-types [aria-pressed=true],.game-library button.preferred{background:#fabd2f;color:#1d2021;border-color:#fabd2f}
 .shortcuts small{align-self:center;color:#b8bb26}
 .bank{display:flex;flex-wrap:wrap;gap:6px;margin:1em 0}.bank b{background:#ebdbb2;color:#282828;border-radius:6px;padding:12px 8px}
+.game-library .library-card h2 a.game-url{font:inherit;color:inherit;display:inline-flex;align-items:center;min-height:44px;letter-spacing:inherit;padding:0;background:none;text-decoration:none}
+.game-library .library-card h2 a.game-url:hover{text-decoration:underline;text-decoration-color:var(--shelf-gold);text-underline-offset:4px}
+#paper{min-height:44px;font-size:15px}
+@media(min-width:1050px){
+ body:has(.game-library)>:is(header,main,footer){width:min(94%,1380px)}
+ .game-library{display:grid;grid-template-columns:260px minmax(0,1fr);column-gap:24px;align-items:start;margin-top:18px}
+ .game-library .library-rail{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto;grid-column:1;grid-row:1/4;scrollbar-width:thin}
+ .game-library .library-hero,.game-library .library-empty,.game-library .shelf{grid-column:2;margin-top:0}
+ .game-library .shelf{margin-top:18px}
+ .game-library .library-filters{grid-template-columns:minmax(0,1fr)}
+ .game-library .library-tools-head,.game-library .library-results,.library-rail .shortcuts{display:grid;grid-template-columns:minmax(0,1fr);margin-top:0}
+ .library-rail .play-types button,.library-rail .shortcuts button{border-radius:9px}
+ .library-rail .play-types button{flex:auto;font-size:13px}
+ .library-rail .shortcuts small{font-size:10px;letter-spacing:.05em;text-align:center}
+ .library-rail .library-tools{margin-top:10px}
+}
+@media(min-width:1050px) and (max-width:1210px){.game-library .shelf{grid-template-columns:repeat(2,minmax(0,1fr))}}

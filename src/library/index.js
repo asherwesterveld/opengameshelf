@@ -1,3 +1,4 @@
+import { paths } from '../pages';
 import { rules, available, modes } from '../engine/play';
 import { native } from '../platform';
 import { cardArt, heroArt } from './art.js';
@@ -50,7 +51,11 @@ function decorateCard(card, key, details, number) {
   const primary = card.querySelector(action === 'a' ? action : `#${action}`);
   primary?.classList.add('library-launch');
   if (primary?.parentElement !== card) primary?.parentElement.classList.add('library-actions');
-  return { card, action, key, label, category, seats, searchText: card.textContent.toLowerCase() };
+  const id=({'car-jam':'car','green-light':'solo','tide-vault':'duel'})[key]||key;
+  if(title && location.protocol!=='file:'){
+    const a=element('a','game-url',label);a.href='/'+paths[id]+'/';title.replaceChildren(a);
+  }
+  return { card, action, key, label, category, seats, searchText: card.textContent.toLowerCase()+(id==='dice'?' yahtzee':'') };
 }
 
 function readPrefs() {
@@ -119,7 +124,7 @@ function addFilters(library, shelf, cards, prefs) {
   const empty = element('div', 'library-empty');
   const emptyTitle = element('p', 'library-empty-title', 'No favorites yet.');
   empty.append(emptyTitle, element('p', null, 'Try another search or clear your filters to see every game.'));
-  library.insertBefore(tools, shelf);
+  const rail=element('aside','library-rail');rail.append(tools);library.insertBefore(rail,shelf);
   shelf.after(empty);
 
   function persist() {

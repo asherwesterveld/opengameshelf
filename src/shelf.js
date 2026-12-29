@@ -1,7 +1,37 @@
+import { picker, puzzles } from "./paperData";
+import { paths, gameAt } from "./pages";
+import { openSheet } from "./paper";
+const titles = {
+  solo: "Green Light",
+  triplet: "Triplet",
+  duel: "Tide Vault",
+  orbit: "Orbit Lines",
+  veil: "Veil Run",
+};
+let shelfRendered = false;
+function enter(id, seed) {
+  const fromShelf = shelfRendered;
+  shelfRendered = false;
+  const title = titles[id] || catalog[id][0];
+  document.title = title + " · Open Game Shelf";
+  $("paper").hidden = false;
+  $("paper").onclick = () => openSheet(id, title, seed);
+  if (
+    location.protocol === "file:" ||
+    location.pathname.endsWith("portable.html")
+  )
+    return;
+  const path = "/" + paths[id] + "/";
+  if (fromShelf || (!gameAt(location.pathname) && !location.hash))
+    history.pushState(null, "", path);
+  else if (location.pathname !== path)
+    history.replaceState(null, "", path + location.hash);
+}
 import { parked, slot } from "./carjam/parking";
 import { renderLibrary } from "./library/index.js";
 import Games from "./expansion/Games";
 function expansion(id, level = 1) {
+  enter(id);
   show("<div id=expansion class=play></div>");
   root = createRoot($("expansion"));
   root.render(
@@ -113,7 +143,7 @@ function progress() {
       row.className = "row";
       const btn = document.createElement("a");
       btn.id = "resume-carjam";
-      btn.href = "/carjam.html?code=" + encodeURIComponent(saved.code);
+      btn.href = "/carjam/?code=" + encodeURIComponent(saved.code);
       btn.textContent = saved.log
         ? `Resume Car Jam · ${saved.log.length / 2} ${saved.log.length === 2 ? "move" : "moves"}`
         : "Resume Car Jam · solution viewed";
@@ -156,6 +186,7 @@ function panel(id, mode) {
   );
 }
 function table(id, log, key, seats = 2, hand) {
+  enter(id);
   const token = ++epoch;
   panel(id, key ? "By message · encrypted" : "Pass & play");
   root = createRoot($("panel"));
@@ -217,6 +248,7 @@ function table(id, log, key, seats = 2, hand) {
   draw(log, next);
 }
 function challenge(id, seed, actions = [], edition) {
+  enter(id, seed);
   function remember(action) {
     actions.push(action);
     if (!edition) checkpoint(id, { actions, seed });
@@ -233,11 +265,7 @@ function challenge(id, seed, actions = [], edition) {
     edition
       ? challenge(id, seed, [], edition)
       : challenge(id, (seed % 256) + 1);
-  let state = seed;
-  function pick(n) {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return Math.floor((state / 4294967296) * n);
-  }
+  const pick = picker(seed);
   const pool = Array.from({ length: 25 }, (_, i) => i);
   function sample(n) {
     return Array.from(
@@ -417,6 +445,7 @@ import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import Duel from "./duel/Duel";
 function duel(mode, props = {}) {
+  enter("duel");
   show("<div class=play id=duelPanel></div>");
   root = createRoot($("duelPanel"));
   root.render(createElement(Duel, { mode, ...props }));
@@ -483,6 +512,7 @@ function fail(s) {
   $("err").textContent = s;
 }
 function clear() {
+  document.querySelector("dialog.paper-dialog[open]")?.close();
   epoch++;
   if (channel) {
     channel.onclose =
@@ -501,7 +531,8 @@ function clear() {
 function home() {
   clear();
   try {
-    history.replaceState(null, "", location.href.split("#")[0]);
+    if (gameAt(location.pathname)) history.pushState(null, "", "/");
+    else history.replaceState(null, "", location.href.split("#")[0]);
   } catch {}
   shelf();
 }
@@ -564,6 +595,9 @@ function keyButton() {
   };
 }
 function shelf() {
+  shelfRendered = true;
+  document.title = "Open Game Shelf";
+  $("paper").hidden = true;
   show(
     `<h1>Pick a game.</h1><p>Play on your own, pass a turn in chat, or meet on the same network.</p><div class=shelf><article>${art(false)}<small>01 / Solo puzzle</small><h2>Green Light</h2><p>Light up the whole junction. Send your score and challenge a friend.</p><button id=solo>Play solo →</button></article><article>${art(true)}<small>02 / Two players</small><h2>Triplet</h2><p>Claim three in a row on a four-by-four board. Diagonals count.</p><div class=row><button id=local>Pass & play</button><button id=mail>By message</button><button id=live class=alt>Live nearby</button></div></article><article><small>Two players · Hidden moves</small><div class=stamp>◇ ◆</div><h2>Tide Vault</h2><p>Choose in secret. Reveal once both players have locked in.</p><div class=row><button id=duel>Pass & play</button><button id=duelMail class=alt>By message</button><button id=duelLive class=alt>Live nearby</button></div></article>${Object.entries(
       catalog,
@@ -574,7 +608,7 @@ function shelf() {
       )
       .join(
         "",
-      )}</div><article class="car row"><div><small>Solo · Puzzle studio</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="${location.protocol === "file:" ? "https://carjam.asherwesterveld.com/" : "/carjam.html"}">Open Car Jam →</a>${location.protocol === "file:" ? "" : '<a class="alt" href="/carjam.html?mode=print">Print studio</a>'}</article>`,
+      )}</div><article class="car row"><div><small>Solo · Puzzle studio</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="${location.protocol === "file:" ? "https://opengameshelf.org/carjam/" : "/carjam/"}">Open Car Jam →</a>${location.protocol === "file:" ? "" : '<a class="alt" href="/carjam/?mode=print">Print studio</a>'}</article>`,
   );
   $("duel").onclick = () => duel("local");
   $("duelMail").onclick = () => duel("mail", { fragment: "" });
@@ -648,6 +682,7 @@ function grid(n, draw, play) {
   }
 }
 function solo(level, save) {
+  enter("solo");
   show(
     `<div class=play><small>Solo / Junction ${level}</small><h2>Green Light</h2><p>Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.</p><div class=row><span id=status role=status></span><button id=reset class=alt>Restart</button></div><div id=grid></div><section id=send></section><button id=next hidden>Next junction →</button></div>`,
   );
@@ -664,14 +699,6 @@ function solo(level, save) {
         lights[j] = !v;
     });
   }
-  const puzzles = [
-    [0, 4, 8],
-    [0, 2, 4, 7],
-    [1, 3, 5, 6, 8],
-    [0, 3, 6, 8, 14],
-    [1, 2, 7, 8, 10, 13],
-    [0, 4, 5, 7, 10, 12, 15],
-  ];
   puzzles[level - 1].forEach(flip);
   if (save) {
     moves = save.moves;
@@ -749,6 +776,7 @@ function replay(log) {
   return { board, line, result: result || (log.length === 16 ? "Draw" : "") };
 }
 function triplet(mode) {
+  enter("triplet");
   show(
     `<div class=play><small>${mode}</small><h2>Triplet</h2><p>Make three in a row, including diagonals.</p><div id=status role=status></div><div id=grid></div><section id=send></section><div id=extra></div></div>`,
   );
@@ -887,6 +915,7 @@ function parseInvite(text) {
   return { id, history, code };
 }
 function live(id, start = "", offer = "") {
+  enter(id);
   const classic = id === "triplet";
   const label = id + "1" + (start ? ":" + start : "");
   const title = classic
@@ -1077,8 +1106,19 @@ function live(id, start = "", offer = "") {
   };
 }
 function route() {
+  shelfRendered = false;
   clear();
+  $("paper").hidden = true;
   const f = location.hash.slice(1);
+  const id = gameAt(location.pathname);
+  if (!f && id) {
+    if (id === "solo") return solo(1);
+    if (id === "triplet") return localTriplet();
+    if (id === "duel") return duel("local");
+    if (id === "orbit" || id === "veil") return expansion(id);
+    if (id === "race" || id === "dice" || rules[id]) return table(id, "", null);
+    if (catalog[id]) return challenge(id, random(1)[0] + 1);
+  }
   if (/^daily-20\d\d-\d\d-\d\d$/.test(f)) {
     const date = f.slice(6),
       time = Date.parse(date);
@@ -1114,5 +1154,5 @@ function route() {
     challenge(f.split("-")[0], +f.split("-")[1]);
   else shelf();
 }
-window.onhashchange = route;
+window.onpopstate = route;
 route();

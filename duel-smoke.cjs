@@ -76,6 +76,7 @@ async function live(a, b) {
     await a.waitForSelector("#ready");
     console.log("Local handoff, scoring and restart passed");
     await a.reload();
+    await a.waitForSelector("#duelPanel");await a.click("#home");
     await a.click("#duelMail");
     const key = await a.inputValue("#key");
     assert.equal(key.length, 43);

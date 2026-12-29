@@ -75,6 +75,7 @@ const { chromium } = require("playwright-core"),
       await a.click("#" + id);
       await a.click("#move0");
       await a.reload();
+      await a.waitForSelector("#move0");await a.click("#home");
       await a.click("#resume-" + id);
       for (const n of seq.slice(1)) await a.click("#move" + n);
       const result = await a.innerText("#winner");

@@ -3,8 +3,7 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { DIFFICULTY_META, HERO_ID, applyMove } from '../engine/catalog';
 import type { SolveRecord } from '../engine/progress';
 import { solveBoard } from '../engine/solver';
-import type { Board, DifficultyTier, PuzzleCard, VehicleId } from '../engine/types';
-import type { MoveMode } from './GeneratorControls';
+import type { Board, PuzzleCard, VehicleId } from '../engine/types';
 import { QrCodeSvg } from './QrCodeSvg';
 import { BoardSvg } from './RushHourCard';
 
@@ -18,14 +17,6 @@ const ShareCardModal = lazy(() =>
 interface SingleCardModeProps {
   card: PuzzleCard | null;
   shareUrl: string;
-  moveMode: MoveMode;
-  setMoveMode: (m: MoveMode) => void;
-  exactMoves: number;
-  setExactMoves: (n: number) => void;
-  minMoves: number;
-  setMinMoves: (n: number) => void;
-  maxMoves: number;
-  setMaxMoves: (n: number) => void;
   isGenerating: boolean;
   onGenerateOne: () => void;
   onCancel: () => void;
@@ -35,25 +26,9 @@ interface SingleCardModeProps {
   previousSolve: SolveRecord | null;
 }
 
-const TIERS: Array<{ tier: DifficultyTier; shortLabel: string }> = [
-  { tier: 'beginner', shortLabel: 'Beg' },
-  { tier: 'intermediate', shortLabel: 'Interm' },
-  { tier: 'advanced', shortLabel: 'Adv' },
-  { tier: 'expert', shortLabel: 'Expert' },
-  { tier: 'grandmaster', shortLabel: 'Master' },
-];
-
 export const SingleCardMode: React.FC<SingleCardModeProps> = ({
   card,
   shareUrl,
-  moveMode,
-  setMoveMode,
-  exactMoves,
-  setExactMoves,
-  minMoves,
-  setMinMoves,
-  maxMoves,
-  setMaxMoves,
   isGenerating,
   onGenerateOne,
   onCancel,
@@ -121,17 +96,6 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
   }, [card, isSolved, isGenerating, usedAssistance, playerMoves, isCleanOptimal, onCardSolved]);
 
   const diff = card ? DIFFICULTY_META[card.difficulty] : null;
-
-  const applyPreset = (tier: DifficultyTier) => {
-    const meta = DIFFICULTY_META[tier];
-    setMoveMode('range');
-    setMinMoves(meta.minMoves);
-    setMaxMoves(meta.maxMoves);
-  };
-
-  const stepExact = (delta: number) => {
-    setExactMoves(Math.max(1, Math.min(51, exactMoves + delta)));
-  };
 
   const handleResetBoard = () => {
     if (!card) return;
@@ -298,138 +262,15 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
   return (
     <main className="single-mode no-print">
       <div className="single-container">
-        {/* Controls (top on mobile, left sidebar on laptop/landscape iPad) */}
-        <section className="single-controls-card">
-          <div
-            className="single-presets"
-            role="group"
-            aria-label="Difficulty presets"
-          >
-            {TIERS.map(({ tier, shortLabel }) => {
-              const meta = DIFFICULTY_META[tier];
-              const active =
-                moveMode === 'range' &&
-                minMoves === meta.minMoves &&
-                maxMoves === meta.maxMoves;
-              return (
-                <button
-                  key={tier}
-                  type="button"
-                  className={`single-preset-pill ${active ? 'active' : ''}`}
-                  style={{ '--preset-color': meta.color } as React.CSSProperties}
-                  onClick={() => applyPreset(tier)}
-                  title={`${meta.label} (${meta.minMoves}–${meta.maxMoves} moves)`}
-                >
-                  <span
-                    className="preset-dot"
-                    style={{ background: meta.color }}
-                  />
-                  <span className="preset-full">
-                    {meta.label === 'GRAND MASTER'
-                      ? 'Grand Master'
-                      : meta.label[0] + meta.label.slice(1).toLowerCase()}
-                  </span>
-                  <span className="preset-short">{shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="single-move-row">
-            <div className="segmented compact">
-              <button
-                type="button"
-                className={moveMode === 'exact' ? 'active' : ''}
-                onClick={() => setMoveMode('exact')}
-              >
-                Exact
-              </button>
-              <button
-                type="button"
-                className={moveMode === 'range' ? 'active' : ''}
-                onClick={() => setMoveMode('range')}
-              >
-                Range
-              </button>
-            </div>
-
-            {moveMode === 'exact' ? (
-              <div className="exact-stepper">
-                <button
-                  type="button"
-                  className="stepper-btn"
-                  onClick={() => stepExact(-1)}
-                  disabled={exactMoves <= 1}
-                  aria-label="Decrease exact moves"
-                >
-                  ▼
-                </button>
-                <input
-                  type="number"
-                  min={1}
-                  max={51}
-                  value={exactMoves}
-                  onChange={(e) =>
-                    setExactMoves(
-                      Math.max(1, Math.min(51, Number(e.target.value) || 1))
-                    )
-                  }
-                  aria-label="Exact moves"
-                />
-                <button
-                  type="button"
-                  className="stepper-btn"
-                  onClick={() => stepExact(1)}
-                  disabled={exactMoves >= 51}
-                  aria-label="Increase exact moves"
-                >
-                  ▲
-                </button>
-                <span className="range-unit">moves</span>
-              </div>
-            ) : (
-              <div className="single-range-fields">
-                <input
-                  type="number"
-                  min={1}
-                  max={51}
-                  value={minMoves}
-                  onChange={(e) => {
-                    const v = Math.max(
-                      1,
-                      Math.min(51, Number(e.target.value) || 1)
-                    );
-                    setMinMoves(v);
-                    if (v > maxMoves) setMaxMoves(v);
-                  }}
-                  aria-label="Minimum moves"
-                />
-                <span className="range-sep">–</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={51}
-                  value={maxMoves}
-                  onChange={(e) => {
-                    const v = Math.max(
-                      1,
-                      Math.min(51, Number(e.target.value) || 1)
-                    );
-                    setMaxMoves(v);
-                    if (v < minMoves) setMinMoves(v);
-                  }}
-                  aria-label="Maximum moves"
-                />
-                <span className="range-unit">moves</span>
-              </div>
-            )}
-          </div>
-        </section>
-
+        <header className="play-intro">
+          <p className="workbench-kicker">Solo logic puzzle · 6 × 6</p>
+          <h2>Clear the traffic</h2>
+          <p>Slide the red car through the exit.</p>
+        </header>
         {/* Card Difficulty & Move Counter Banner */}
         <section
           className="single-card-banner"
-          style={{ backgroundColor: diff?.color ?? '#334155' }}
+          style={{ '--tier-accent': diff?.color ?? 'var(--primary)' } as React.CSSProperties}
         >
           {card && diff ? (
             <>
@@ -450,7 +291,7 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
           )}
         </section>
 
-        {/* Main Playable 6x6 Board (fills full vertical space on laptop/iPad) */}
+        {/* Play field */}
         <section className="single-board-area">
           {previousSolve && !isSolved && !isGenerating && (
             <div className="prev-solve-pill">
@@ -495,7 +336,7 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
           )}
         </section>
 
-        {/* Actions + Code Bar (bottom on mobile, left sidebar on laptop/landscape iPad) */}
+        {/* Play actions and puzzle sharing */}
         <section className="single-bottom-panel">
           <div className="single-action-bar">
             <button
@@ -513,8 +354,9 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
               className="btn btn-secondary"
               onClick={handleHint}
               disabled={!card || isGenerating || isSolved}
+              aria-label="💡 Hint"
             >
-              💡 Hint
+              Hint
             </button>
             <button
               type="button"

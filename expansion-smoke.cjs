@@ -89,7 +89,7 @@ async function run() {
         await text('Result copied.');
         const shared = await page.evaluate(() => navigator.clipboard.readText());
         assert.match(shared, new RegExp(`Orbit Lines ${level}.* solved in ${level === 1 ? '2 checks' : '1 check'}`));
-        assert.ok(shared.endsWith(`${root}#orbit${level}`));
+        assert.ok(shared.endsWith(`${root}orbit-lines/#orbit${level}`));
       }
       if (level < answers.length) await game.getByRole('link', { name: 'Next challenge' }).click();
     }

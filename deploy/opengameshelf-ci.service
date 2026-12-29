@@ -1,0 +1,19 @@
+[Unit]
+Description=Check one Open Game Shelf PR head without publishing
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/lib/opengameshelf-ci
+RuntimeDirectory=opengameshelf-ci
+RuntimeDirectoryMode=0700
+StateDirectory=opengameshelf-ci
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=12min
+TasksMax=192
+CPUQuota=200%
+MemoryMax=3G
+LimitCORE=0
+LimitFSIZE=96M
+ExecStart=/run/current-system/sw/bin/env -i PATH=/etc/profiles/per-user/%u/bin:/run/current-system/sw/bin HOME=%t/opengameshelf-ci TMPDIR=%t/opengameshelf-ci STATE_DIRECTORY=%S/opengameshelf-ci nix shell --offline nixpkgs#bubblewrap -c python3 -IB pr_ci.py --report-with-helper %h/.local/lib/opengameshelf/git-credential-pages
