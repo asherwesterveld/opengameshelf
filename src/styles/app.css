@@ -398,19 +398,16 @@ header.app-header #desktopHome svg {
 }
 
 .ogs-lockup-compact,
-.mobile-brand-head .ogs-lockup-compact,
 header.app-header #desktopHome .ogs-lockup-compact {
   display: none;
 }
 
 @media (max-width: 349px) {
   .ogs-lockup-full,
-  .mobile-brand-head .ogs-lockup-full,
   header.app-header #desktopHome .ogs-lockup-full {
     display: none;
   }
   .ogs-lockup-compact,
-  .mobile-brand-head .ogs-lockup-compact,
   header.app-header #desktopHome .ogs-lockup-compact {
     display: block;
   }
@@ -462,21 +459,10 @@ body.in-game .desktop-game-actions {
   min-height: 36px;
 }
 
-/* Mobile Scroll-Away Inline Headers */
-.mobile-brand-head {
-  padding: 2px 0 4px;
-}
-
-.mobile-brand-head svg {
-  height: 32px;
-  width: auto;
-  display: block;
-}
-
-.mobile-page-title {
-  margin: 0;
-  font: 600 28px/1.1 'Fraunces', Georgia, serif;
-  color: var(--text-primary);
+@media (max-width: 767px) {
+  body.in-game .rules-disclosure {
+    display: none;
+  }
 }
 
 /* Zone 1: Borderless In-Game Top Strip (Mobile < 768px) */
@@ -908,9 +894,7 @@ body:not(.in-game) footer {
   header.app-header {
     display: flex;
   }
-  .bottom-nav,
-  .mobile-brand-head,
-  .mobile-page-title {
+  .bottom-nav {
     display: none !important;
   }
   body.in-game .game-top-strip {

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { play as replay, rules } from "./engine/play";
+import { playTap } from "./shell/sound";
 
 const PEBBLE_PRESETS: { label: string; banks: number[] }[] = [
   { label: "Classic 1-2-3", banks: [1, 2, 3] },
@@ -42,6 +43,19 @@ export function RuleTable({
 
   return (
     <>
+      <div className="game-status-strip">
+        <p role="status" id={done ? "winner" : "status"}>
+          {done
+            ? winner
+              ? `Player ${winner} wins`
+              : "Draw"
+            : `Player ${1 + activePlayer} to move`}
+        </p>
+        <span className="game-status-mode">
+          {local ? "Pass & Play" : "By message"}
+        </span>
+      </div>
+      <div className="game-play-area">
       {rules[kind].bank ? (
         <>
           {showPresets && (
@@ -123,7 +137,10 @@ export function RuleTable({
                   id={choice < 0 ? undefined : "move" + choice}
                   disabled={!play || choice < 0}
                   aria-label={choice < 0 ? `Card ${n}` : result.options[choice]}
-                  onClick={() => play?.(log + choice)}
+                  onClick={() => {
+                    playTap();
+                    play?.(log + choice);
+                  }}
                 >
                   <span>{n}</span>
                   <svg viewBox="0 0 48 86" aria-hidden="true">
@@ -151,13 +168,6 @@ export function RuleTable({
           </div>
         </>
       )}
-      <p role="status" id={done ? "winner" : "status"}>
-        {done
-          ? winner
-            ? `Player ${winner} wins`
-            : "Draw"
-          : `Player ${1 + activePlayer} to move`}
-      </p>
       {rules[kind].bank ? (
         isCustomPebbles ? (
           done ? (
@@ -185,6 +195,7 @@ export function RuleTable({
                       onFocus={() => setHoverSpec({ bank: bankIdx, take })}
                       onBlur={() => setHoverSpec(null)}
                       onClick={() => {
+                        playTap();
                         const next = [...customBanks];
                         next[bankIdx] -= take;
                         setCustomBanks(next);
@@ -218,7 +229,10 @@ export function RuleTable({
                   onMouseLeave={() => setHoverSpec(null)}
                   onFocus={() => setHoverSpec(spec)}
                   onBlur={() => setHoverSpec(null)}
-                  onClick={() => play?.(log + i)}
+                  onClick={() => {
+                    playTap();
+                    play?.(log + i);
+                  }}
                 >
                   {text.split(" · ")[1]}
                 </button>
@@ -229,6 +243,7 @@ export function RuleTable({
       ) : !done && play ? (
         <p>Tap either gold-edged card to claim its points.</p>
       ) : null}
+      </div>
     </>
   );
 }

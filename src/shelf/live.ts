@@ -50,6 +50,15 @@ export type LiveDeps = {
       onDone?: () => void;
     },
   ) => void;
+  salvo: (
+    mode: "local" | "mail" | "live",
+    props?: {
+      host?: boolean;
+      transport?: LiveTransport;
+      fragment?: string;
+      onDone?: () => void;
+    },
+  ) => void;
   fallbackMail: (id: string, seats: number) => void;
   onCancel: () => void;
 };
@@ -85,6 +94,7 @@ export function liveRoom(
   const token = epoch;
   const classic = id === "triplet";
   const isDuel = id === "duel";
+  const isSalvo = id === "salvo";
   const multi = id === "race" || id === "dice";
   const maxSeats = multi ? Math.min(4, Math.max(2, opts.seats ?? 2)) : 2;
   const step = id === "dice" ? 6 : 1;
@@ -92,7 +102,9 @@ export function liveRoom(
     ? "Triplet"
     : isDuel
       ? "Tide Vault"
-      : deps.catalog[id]?.[0] || id;
+      : isSalvo
+        ? "Salvo Fleet"
+        : deps.catalog[id]?.[0] || id;
   const isHost = !opts.roomId;
 
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -196,6 +208,10 @@ export function liveRoom(
         started = true;
         if (isDuel) {
           deps.duel("live", { host: isHost, transport: t });
+          return;
+        }
+        if (isSalvo) {
+          deps.salvo("live", { host: isHost, transport: t });
           return;
         }
         if (isHost) {
@@ -314,7 +330,7 @@ export function liveRoom(
         }
       });
 
-      if (!isDuel) {
+      if (!isDuel && !isSalvo) {
         t.onMessage((payload) => {
           if (epoch !== token || !isLiveMsg(payload)) return;
           if (payload.type === "start" && !isHost && !started) {
@@ -351,6 +367,7 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
   const token = epoch;
   const classic = id === "triplet";
   const isDuel = id === "duel";
+  const isSalvo = id === "salvo";
   const multi = id === "race" || id === "dice";
   const maxSeats = multi ? Math.min(4, Math.max(2, seatsRequested || 2)) : 2;
   const step = id === "dice" ? 6 : 1;
@@ -358,7 +375,9 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
     ? "Triplet"
     : isDuel
       ? "Tide Vault"
-      : deps.catalog[id]?.[0] || id;
+      : isSalvo
+        ? "Salvo Fleet"
+        : deps.catalog[id]?.[0] || id;
   let stopScan: (() => Promise<void>) | null = null;
 
   const cleanupScan = () => {
@@ -389,6 +408,10 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
       started = true;
       if (isDuel) {
         deps.duel("live", { host: isHost, transport: t });
+        return;
+      }
+      if (isSalvo) {
+        deps.salvo("live", { host: isHost, transport: t });
         return;
       }
       if (isHost) {
@@ -480,7 +503,7 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
       }
     });
 
-    if (!isDuel) {
+    if (!isDuel && !isSalvo) {
       t.onMessage((payload) => {
         if (epoch !== token || !isLiveMsg(payload)) return;
         if (payload.type === "start" && !isHost && !started) {

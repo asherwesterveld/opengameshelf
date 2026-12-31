@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { jumps, match } from "./engine/games";
 import { center, journey } from "./engine/race";
+import { playRoll } from "./shell/sound";
 import "./table.css";
 const colors = ["#f6bc48", "#58c7d2", "#f58c89", "#bb9cf6"];
 const symbols = ["◆", "●", "▲", "■"];
@@ -296,7 +297,14 @@ export function Race({
       </details>
       {play && (
         <div className="game-action-bar">
-          <button id="roll" className="cta-primary" onClick={play}>
+          <button
+            id="roll"
+            className="cta-primary"
+            onClick={() => {
+              playRoll();
+              play();
+            }}
+          >
             Roll die
           </button>
         </div>
