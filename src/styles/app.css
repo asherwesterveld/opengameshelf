@@ -165,8 +165,9 @@ article p {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 9px;
-  margin: 22px auto;
-  max-width: 340px;
+  margin: 16px auto;
+  width: min(100%, 58svh, 500px);
+  max-width: none;
 }
 #grid button {
   aspect-ratio: 1;
@@ -553,11 +554,41 @@ body.in-game .play {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 520px;
+  max-width: 100%;
   margin: 0 auto;
   min-height: 0;
   padding: 0 max(14px, env(safe-area-inset-right)) 0
     max(14px, env(safe-area-inset-left));
+}
+
+body.in-game .play:has(.hv-board) {
+  flex: 1;
+  min-height: 0;
+}
+
+body.in-game .play > #panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+body.in-game .play > #send:empty,
+body.in-game .play > #extra:empty {
+  display: none;
+}
+
+body.in-game:has(.hv-shell) {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+@media (max-height: 580px) {
+  body.in-game:has(.hv-shell) {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
 }
 
 body.in-game .play > h2,
@@ -677,6 +708,47 @@ body.in-game .play > p:first-of-type {
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--text-secondary);
+}
+
+.live-fail-reason {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #1d211f;
+  border: 1px solid rgba(242, 196, 90, 0.35);
+  color: var(--accent-gold);
+  font: 600 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.live-diag-details {
+  text-align: left;
+  border-radius: 10px;
+  background: #1d211f;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.live-diag-details summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  font: 600 12.5px system-ui, sans-serif;
+  color: var(--text-secondary);
+}
+
+.live-diag-pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  border-top: 1px solid var(--border-subtle);
+  font: 400 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .live-spinner {
@@ -908,10 +980,19 @@ body:not(.in-game) footer {
     display: none;
   }
   body.in-game .play {
-    padding: 20px 0 32px;
+    max-width: min(94vw, 760px);
+    min-height: calc(100dvh - 64px);
+    padding: 16px 0 24px;
+  }
+  body.in-game .play:has(.hv-board) {
+    max-width: min(94vw, 900px);
+    min-height: calc(100dvh - 64px);
+    padding-bottom: 12px;
   }
   body.in-game #grid {
-    max-width: 400px;
+    width: min(100%, 58svh, 500px);
+    max-width: none;
+    margin: auto;
   }
   .cta-gold,
   .join-card {

@@ -63,15 +63,29 @@ test("race rotates 2–4 seats, validates counts, and stops on exact win", () =>
 });
 test("each seat uses every dice category once", () => {
   for (const seats of [2, 3, 4]) {
-    const log = Array.from({ length: 6 }, (_, i) =>
-      (i + "12345").repeat(seats),
+    const log = Array.from({ length: 13 }, (_, i) =>
+      (i.toString(36) + "12345").repeat(seats),
     ).join("");
     const end = games.match("dice", log, seats);
     assert(end.done);
-    assert.equal(end.turn, seats * 6);
+    assert.equal(end.turn, seats * 13);
     assert.equal(end.cards.length, seats);
     assert.throws(() => games.match("dice", log + "011111", seats));
   }
+});
+test("upper bonus +35 awarded in match when upper sum reaches 63", () => {
+  const log =
+    "011111" + "011111" + // ones: 5 vs 5
+    "122222" + "111111" + // twos: 10 vs 0
+    "233333" + "211111" + // threes: 15 vs 0
+    "344444" + "311111" + // fours: 20 vs 0
+    "455555" + "411111" + // fives: 25 vs 0 (p0 upper = 75 >= 63)
+    "566666" + "511111";  // sixes: 30 vs 0 (p0 upper = 105 >= 63)
+  const m = games.match("dice", log, 2);
+  assert.equal(m.upperTotals[0], 105);
+  assert.equal(m.totals[0], 105 + 35);
+  assert.equal(m.upperTotals[1], 5);
+  assert.equal(m.totals[1], 5);
 });
 test("classic 13-category dice scoring", () => {
   assert.deepEqual(games.classicPoints([1, 2, 3, 4, 5]), [

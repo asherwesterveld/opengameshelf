@@ -180,7 +180,7 @@ input, progress { accent-color: var(--primary); }
 
 /* Workbench: a library rail above the board on phones, beside it on wide screens. */
 .carjam-workspace {
-  width: min(92%, 860px);
+  width: min(96%, 640px);
   margin-inline: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -425,7 +425,7 @@ input, progress { accent-color: var(--primary); }
 
 /* Play stage. Play artwork and interaction are unchanged. */
 .single-mode, .deck-stage, .offline-panel { width: 100%; min-width: 0; justify-self: center; }
-.single-mode { max-width: 540px; }
+.single-mode { max-width: min(100%, 64svh, 580px); }
 .single-container {
   overflow: hidden;
   border: 1px solid var(--border);
@@ -573,7 +573,7 @@ input, progress { accent-color: var(--primary); }
   .preset-full { display: inline; }
   .single-move-row { gap: 8px; }
   .single-mode, .deck-stage, .offline-panel { grid-column: 2; }
-  .single-mode, .mode-single .offline-panel { max-width: clamp(390px, calc(100dvh - 247px), 560px); }
+  .single-mode, .mode-single .offline-panel { max-width: clamp(420px, calc(100dvh - 180px), 620px); }
   .play-intro { display: block; }
   .single-board-area { padding: 12px; }
   .cards-grid { grid-template-columns: repeat(auto-fill, minmax(166px, 1fr)); }

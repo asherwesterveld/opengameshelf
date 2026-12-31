@@ -162,27 +162,38 @@ export function match(kind: "race" | "dice", log: string, seats = 2) {
     typeof log !== "string" ||
     log.length % size ||
     log.length > 512 ||
-    /[^0-6]/.test(log)
+    (kind === "race" && /[^1-6]/.test(log))
   )
     throw Error();
   const totals: number[] = Array(seats).fill(0),
+    upperTotals: number[] = Array(seats).fill(0),
     cards: Record<number, number>[] = Array.from({ length: seats }, () => ({}));
   let done = false,
     turn = 0;
   for (let i = 0; i < log.length; i += size) {
     if (done) throw Error();
-    const n = +log[i],
-      p = turn++ % seats;
+    const p = turn++ % seats;
     if (kind === "race") {
+      const n = +log[i];
       totals[p] = move(totals[p], n);
       done = totals[p] === 36 || turn === 512;
     } else {
-      if (n >= 6 || n in cards[p]) throw Error();
-      totals[p] += cards[p][n] = points(
-        [...log.slice(i + 1, i + 6)].map(Number),
-      )[n];
-      done = turn === seats * 6;
+      const cat = log[i];
+      const diceStr = log.slice(i + 1, i + 6);
+      if (!/^[0-9a-c]$/.test(cat) || !/^[1-6]{5}$/.test(diceStr)) throw Error();
+      const n = parseInt(cat, 36);
+      if (n >= classicRows.length || n in cards[p]) throw Error();
+      const score = classicPoints([...diceStr].map(Number))[n];
+      cards[p][n] = score;
+      totals[p] += score;
+      if (n < 6) upperTotals[p] += score;
+      done = turn === seats * classicRows.length;
     }
   }
-  return { totals, cards, turn, done };
+  if (kind === "dice") {
+    for (let p = 0; p < seats; p++) {
+      if (upperTotals[p] >= 63) totals[p] += 35;
+    }
+  }
+  return { totals, cards, upperTotals, turn, done };
 }

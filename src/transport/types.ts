@@ -22,6 +22,7 @@ export interface LiveTransport {
   onStatusChange(
     handler: (status: TransportStatus, detail?: string) => void,
   ): () => void;
+  getDiagnostics?(): { reason: string; log: string };
   leave(): Promise<void>;
 }
 
