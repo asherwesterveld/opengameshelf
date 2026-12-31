@@ -101,7 +101,7 @@ const { chromium } = require("playwright-core"),
       }
       const join = async () => {
         const url = await a.inputValue("#out");
-        assert(url.includes("#join." + id));
+        assert(url.includes("#join_" + id) || url.includes("#join." + id));
         await b.goto(url);
         await b.click("#apply");
         await a.fill("#signal", await b.inputValue("#out"));

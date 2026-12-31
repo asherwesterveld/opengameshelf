@@ -21,12 +21,20 @@ import {
 import { board, replay, triplet } from "./triplet";
 
 export function parseInvite(text: string) {
-  const m =
-    /^join\.([a-z]{1,16})\.([0-9a-f]{0,512})\.([a-zA-Z0-9_-]{1,15000})$/.exec(
-      text.split("#").pop() || "",
+  const frag = text.split("#").pop() || "";
+  const mNew =
+    /^join_([a-z]{1,16})_([0-9a-f]{1,512}|z)_([a-zA-Z0-9_-]{1,15000})$/.exec(
+      frag,
     );
+  const mOld =
+    /^join\.([a-z]{1,16})\.([0-9a-f]{0,512})\.([a-zA-Z0-9_-]{1,15000})$/.exec(
+      frag,
+    );
+  const m = mNew || mOld;
   if (!m) throw Error();
-  const [, id, history, code] = m;
+  const id = m[1];
+  const history = mNew && m[2] === "z" ? "" : m[2];
+  const code = m[3];
   if (id === "triplet") replay(history);
   else if (id === "duel") {
     if (history) throw Error();
@@ -102,7 +110,12 @@ export function live(
     $("retry").onclick = () => live(id, "", "", deps);
   }
   function connect(): RTCPeerConnection {
-    const peer = new RTCPeerConnection({ iceServers: [] });
+    const peer = new RTCPeerConnection({
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun.cloudflare.com:3478" },
+      ],
+    });
     setPeer(peer);
     peer.onconnectionstatechange = () => {
       if (peer.connectionState === "disconnected") {
@@ -202,12 +215,12 @@ export function live(
         peer.onicegatheringstatechange = () => {
           if (peer.iceGatheringState === "complete") resolve();
         };
-        setTimeout(resolve, 2500);
+        setTimeout(resolve, 3000);
       });
     }
     if (epoch !== token || !document.getElementById("signal")) return;
     output(
-      (host ? link(`join.${id}.${start}.`) : "") +
+      (host ? link(`join_${id}_${start || "z"}_`) : "") +
         pack(enc.encode(peer.localDescription!.sdp)),
       host ? "Send invite" : "Send answer",
     );
@@ -241,7 +254,7 @@ export function live(
     busy();
     try {
       let payload = code;
-      if (!host && code.includes(".")) {
+      if (!host && (code.includes("#join") || code.startsWith("join_") || code.startsWith("join."))) {
         const invite = parseInvite(code);
         if (invite.id !== id) throw Error();
         if (invite.history !== start) {

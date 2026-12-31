@@ -444,7 +444,7 @@ export function openJoinSheet(cb: ShellCallbacks) {
   $("joinOpenBtn").onclick = () => {
     const raw = $<HTMLInputElement>("joinLinkInput").value.trim();
     const fragment = raw.split("#").pop() || "";
-    if (!/^(?:[dgt]1\.|e2\.|join\.)[A-Za-z0-9._-]+$/.test(fragment)) {
+    if (!/^(?:[dgt]1\.|e2\.|join[._])[A-Za-z0-9._-]+$/.test(fragment)) {
       showToast("Paste a complete game link first");
       return;
     }
