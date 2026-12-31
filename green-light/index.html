@@ -11,20 +11,60 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon192.png" />
     <title>Open Game Shelf</title>
-    <script type="module" crossorigin src="/assets/index-CxMJwMDf.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/parking-CYoZXwW7.js">
+    <script type="module" crossorigin src="/assets/index-B3E-xYLG.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/parking-9qutHzOE.js">
     <link rel="stylesheet" crossorigin href="/assets/parking-BD98SCsZ.css">
-    <link rel="stylesheet" crossorigin href="/assets/index-Dq8KRmnI.css">
+    <link rel="stylesheet" crossorigin href="/assets/index-BhCYQ7US.css">
   </head>
   <body>
-    <header>
-      <button id="home"><b>▥</b>Open Game Shelf</button
-      ><button id="paper" class="alt" hidden>Print</button>
+    <header class="app-header">
+      <button id="home" type="button"><b>▥</b><span>Open Game Shelf</span></button>
+      <nav id="desktopTabs" class="desktop-tabs" aria-label="Primary navigation">
+        <button type="button" class="desktop-tab" data-tab="library" aria-current="page">Library</button>
+        <button type="button" class="desktop-tab" data-tab="shelf">Shelf</button>
+        <button type="button" class="desktop-tab" data-tab="you">You</button>
+      </nav>
+      <div id="topActions" class="top-actions">
+        <button id="joinTop" type="button" class="top-pill">Join</button>
+      </div>
+      <button id="paper" class="alt" hidden>Print</button>
     </header>
     <main>
       <div id="view"></div>
       <p role="alert" id="err"></p>
     </main>
     <footer>Games run in your browser.<span>opengameshelf.org</span></footer>
+    <nav id="bottomNav" class="bottom-nav" aria-label="Primary navigation">
+      <button type="button" class="nav-tab" data-tab="library" aria-current="page">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </svg>
+        <span>Library</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="shelf">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <line x1="8" y1="4" x2="8" y2="20" />
+          <line x1="12" y1="4" x2="12" y2="20" />
+          <line x1="16" y1="4" x2="16" y2="20" />
+        </svg>
+        <span>Shelf</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="you">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+        <span>You</span>
+      </button>
+    </nav>
+    <div id="sheetBackdrop" class="sheet-backdrop"></div>
+    <div id="filterSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Filters"></div>
+    <div id="launchSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Launch game"></div>
+    <div id="joinSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Join a game"></div>
+    <div id="appToast" class="app-toast" role="status" aria-live="polite">
+      <span id="toastMsg"></span>
+      <button id="toastUndo" type="button" hidden>Undo</button>
+    </div>
   </body>
 </html>
