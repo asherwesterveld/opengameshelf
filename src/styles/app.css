@@ -6,8 +6,7 @@ body {
   color: #f4e8ca;
   font: 17px/1.45 system-ui;
   margin: 0;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: 0;
 }
 header,
 main,
@@ -228,10 +227,6 @@ section {
   }
 }
 
-body {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
 button,
 a {
   touch-action: manipulation;
@@ -440,6 +435,7 @@ body.in-game header.app-header #home {
 
 .top-pill {
   height: 34px;
+  min-height: 34px;
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
@@ -620,6 +616,8 @@ body:not(.in-game) footer {
 .save-discard {
   width: 40px;
   height: 40px;
+  min-height: 40px;
+  min-width: 40px;
   padding: 0;
   border-radius: 10px;
   background: transparent;
@@ -756,6 +754,8 @@ body:not(.in-game) footer {
   position: relative;
   width: 42px;
   height: 42px;
+  min-height: 42px;
+  min-width: 42px;
   padding: 0;
   border-radius: 12px;
   border: 1px solid var(--border-subtle);
@@ -793,7 +793,8 @@ body:not(.in-game) footer {
 .mode-pill {
   white-space: nowrap;
   flex-shrink: 0;
-  height: 32px;
+  height: 34px;
+  min-height: 34px;
   padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
@@ -822,7 +823,8 @@ body:not(.in-game) footer {
 .link-gold {
   background: none;
   border: 0;
-  padding: 0;
+  padding: 4px 0;
+  min-height: 0;
   color: var(--accent-gold);
   font: 600 12px system-ui;
   text-decoration: underline;
@@ -843,10 +845,12 @@ body:not(.in-game) footer {
   }
 }
 
-.ogs-card {
+article.ogs-card {
   position: relative;
   display: flex;
   flex-direction: column;
+  padding: 0;
+  margin: 0;
   border-radius: 16px;
   overflow: hidden;
   background: var(--bg-surface);
@@ -883,7 +887,10 @@ body:not(.in-game) footer {
   right: 6px;
   width: 30px;
   height: 30px;
+  min-height: 30px;
+  min-width: 30px;
   padding: 0;
+  line-height: 1;
   border-radius: 50%;
   background: rgba(25, 28, 27, 0.72);
   color: rgba(243, 239, 230, 0.75);
@@ -912,7 +919,7 @@ body:not(.in-game) footer {
 
 .ogs-card-meta {
   margin: 3px 0 0;
-  font-size: 11px;
+  font-size: 11px !important;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -991,6 +998,8 @@ body:not(.in-game) footer {
 .toggle-track {
   width: 44px;
   height: 26px;
+  min-height: 26px;
+  min-width: 44px;
   border-radius: 999px;
   background: #3a413d;
   position: relative;
