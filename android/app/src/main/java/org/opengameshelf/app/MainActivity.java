@@ -6,7 +6,11 @@ import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
@@ -52,6 +56,37 @@ public class MainActivity extends BridgeActivity {
                 }
                 send.putExtra(Intent.EXTRA_TEXT, body.toString());
                 startActivity(Intent.createChooser(send, chooserTitle));
+            });
+        }
+
+        @JavascriptInterface
+        public void shareFile(String title, String filename, String content) {
+            if (content == null || content.isEmpty()) return;
+            String rawName = (filename != null) ? filename.replaceAll("[^A-Za-z0-9._-]", "") : "";
+            String safeName = rawName.isEmpty() ? "ogs-live.log" : rawName;
+            String chooserTitle = (title != null && !title.isEmpty()) ? title : "Share log";
+            runOnUiThread(() -> {
+                try {
+                    File outFile = new File(getCacheDir(), safeName);
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        fos.write(content.getBytes(StandardCharsets.UTF_8));
+                    }
+                    Uri uri = FileProvider.getUriForFile(
+                        MainActivity.this,
+                        getPackageName() + ".fileprovider",
+                        outFile
+                    );
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    if (title != null && !title.isEmpty()) {
+                        send.putExtra(Intent.EXTRA_SUBJECT, title);
+                    }
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(send, chooserTitle));
+                } catch (Exception ignored) {
+                    share(title, content, "");
+                }
             });
         }
     }

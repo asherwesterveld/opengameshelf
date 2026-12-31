@@ -4,7 +4,7 @@ import { Table } from "../App";
 import { RuleTable } from "../RuleTable";
 import { play as match, rules } from "../engine/play";
 import { isNativePlatform, shareBase } from "../platform";
-import { canShare, shareTurn } from "../share";
+import { canShare, shareFile, shareTurn } from "../share";
 import { renderQrSvg } from "../shell/qr";
 import {
   formatLiveFragment,
@@ -154,9 +154,9 @@ export function liveRoom(
       ]
         .filter(Boolean)
         .join("\n");
-    const hasShare = canShare();
+    const logFilename = `ogs-live-${creds.roomId.slice(0, 6)}.log`;
     show(
-      `<div class="play"><div class="live-timeout-banner" role="alert"><h3>Couldn't connect directly</h3><p class="live-fail-reason">${escapeHtml(reason)}</p><p>Try having one player switch between Wi-Fi and mobile data, or continue via By message instead.</p><details class="live-diag-details"><summary>Troubleshooting log</summary><pre class="live-diag-pre">${escapeHtml(report)}</pre></details><div class="live-actions"><button type="button" id="liveFallbackMail">Continue via By message</button><button type="button" id="liveRetry" class="alt">Retry</button>${hasShare ? '<button type="button" id="liveShareLog" class="alt">Share log</button>' : ""}<button type="button" id="liveCopyLog" class="alt">Copy log</button><button type="button" id="liveCancelTimeout" class="alt">Cancel</button></div></div></div>`,
+      `<div class="play"><div class="live-timeout-banner" role="alert"><h3>Couldn't connect directly</h3><p class="live-fail-reason">${escapeHtml(reason)}</p><p>Try turning off VPN or having one player switch between Wi-Fi and mobile data, or continue via By message instead.</p><details class="live-diag-details"><summary>Troubleshooting log</summary><pre class="live-diag-pre">${escapeHtml(report)}</pre></details><div class="live-actions"><button type="button" id="liveFallbackMail">Continue via By message</button><button type="button" id="liveRetry" class="alt">Retry</button><button type="button" id="liveShareLog" class="alt">Share log (.log)</button><button type="button" id="liveCopyLog" class="alt">Copy log</button><button type="button" id="liveCancelTimeout" class="alt">Cancel</button></div></div></div>`,
     );
     $("liveFallbackMail").onclick = () => {
       clear();
@@ -165,8 +165,17 @@ export function liveRoom(
     $("liveRetry").onclick = () => liveRoom(id, opts, deps);
     const shareLogBtn = document.getElementById("liveShareLog");
     if (shareLogBtn) {
-      shareLogBtn.onclick = () => {
-        void shareTurn("Open Game Shelf · Live Log", report, "");
+      shareLogBtn.onclick = async () => {
+        const result = await shareFile(
+          "Open Game Shelf · Live Log",
+          logFilename,
+          report,
+        );
+        if (result === "downloaded") {
+          shareLogBtn.textContent = "Downloaded .log";
+        } else if (result === "failed") {
+          shareLogBtn.textContent = "Share failed";
+        }
       };
     }
     $("liveCopyLog").onclick = async () => {
