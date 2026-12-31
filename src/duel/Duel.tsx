@@ -9,11 +9,13 @@ import {
 } from "../crypto/envelope";
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
+import type { LiveTransport } from "../transport/types";
 
 type Props = {
   mode: "local" | "mail" | "live";
   host?: boolean;
   channel?: RTCDataChannel;
+  transport?: LiveTransport;
   fragment?: string;
   onDone?: () => void;
 };
@@ -50,7 +52,7 @@ function pruneReceipts(currentKey: string) {
   }
 }
 
-export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
+export default function Duel({ mode, host, channel, transport, fragment, onDone }: Props) {
   const local = mode === "local",
     mail = mode === "mail",
     live = mode === "live",
@@ -108,7 +110,31 @@ export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
         if (!cancelled) update(s);
       });
     }
-    if (live && channel)
+    let unsubTransport: (() => void) | undefined;
+    if (live && transport) {
+      unsubTransport = transport.onMessage(async (data) => {
+        try {
+          if (receiving || typeof data !== "string" || data.length > 1200)
+            throw Error();
+          receiving = true;
+          const raw = JSON.parse(data),
+            prev = current.current?.log;
+          if (!prev && host) throw Error();
+          const next = await extend(
+            prev ?? { id: raw.id, m: [] },
+            raw,
+            host ? 1 : 0,
+          );
+          if (!cancelled && !failed) update(next);
+        } catch {
+          failed = true;
+          if (!cancelled)
+            setError("Unexpected move. Leave this table and start again.");
+        } finally {
+          receiving = false;
+        }
+      });
+    } else if (live && channel)
       channel.onmessage = async ({ data }) => {
         try {
           if (receiving || typeof data !== "string" || data.length > 1200)
@@ -134,9 +160,10 @@ export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
     return () => {
       active.current = false;
       cancelled = true;
+      unsubTransport?.();
       if (channel) channel.onmessage = null;
     };
-  }, [live, channel, host, fragment]);
+  }, [live, channel, transport, host, fragment]);
   async function unlock() {
     setBusy(true);
     setError("");
@@ -219,8 +246,12 @@ export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
         setShareStatus("");
       }
       if (live) {
-        if (channel?.readyState !== "open") throw Error();
-        channel.send(JSON.stringify(next));
+        if (transport) {
+          await transport.send(JSON.stringify(next));
+        } else {
+          if (channel?.readyState !== "open") throw Error();
+          channel.send(JSON.stringify(next));
+        }
       }
       if (secret) secrets.current[player] = secret;
       else secrets.current = [];

@@ -75,8 +75,8 @@ export const modes = {
   all: "All",
   solo: "Solo",
   local: "Pass & play",
+  live: "Live",
   mail: "By message",
-  live: "Live nearby",
 };
 export function available(
   action: string,
@@ -95,8 +95,7 @@ export function available(
     count &&
     (solo
       ? count !== 1
-      : count !== 2 &&
-        !(multi && mode !== "live" && (count === 3 || count === 4)))
+      : count !== 2 && !(multi && (count === 3 || count === 4)))
   )
     return false;
   switch (mode) {
@@ -110,6 +109,8 @@ export function available(
       return remote && !(native && action === "duel");
     case "live":
       return remote;
+    case "ble":
+      return native && remote;
     default:
       return false;
   }

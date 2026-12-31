@@ -26,6 +26,8 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan game QR codes when you choose to use the camera.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Open Game Shelf uses Bluetooth to connect with nearby players for offline multiplayer games.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

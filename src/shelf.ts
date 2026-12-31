@@ -48,6 +48,8 @@ import {
 import { challenge, solo } from "./shelf/solo";
 import { localTriplet, mail, mailV2, replay } from "./shelf/triplet";
 import { live, parseInvite } from "./shelf/webrtc";
+import { bleRoom, liveRoom } from "./shelf/live";
+import { parseLiveFragment, type LiveTransport } from "./transport/types";
 
 const titles: Record<string, string> = {
   solo: "Green Light",
@@ -169,6 +171,7 @@ function duel(
   props: {
     host?: boolean;
     channel?: RTCDataChannel;
+    transport?: LiveTransport;
     fragment?: string;
     onDone?: () => void;
   } = {},
@@ -409,6 +412,21 @@ if (desktopHome) {
   desktopHome.onclick = home;
 }
 
+const liveDeps = {
+  catalog,
+  enter,
+  panel,
+  duel,
+  fallbackMail: (id: string, seats = 2) => {
+    if (id === "triplet") return mailV2(undefined, enter);
+    if (id === "duel") return duel("mail", { fragment: "" });
+    if (id === "salvo") return salvo("mail");
+    if (seats === 2) return tableV2(id);
+    return table(id, "", pack(random(32)), seats);
+  },
+  onCancel: home,
+};
+
 const shellCallbacks: ShellCallbacks = {
   switchTab(tab) {
     activeTab = tab;
@@ -420,14 +438,18 @@ const shellCallbacks: ShellCallbacks = {
       return;
     }
     if (gameId === "solo") return solo(1, undefined, enter);
+    if (mode === "live") {
+      return liveRoom(gameId, { mode: "trystero", seats }, liveDeps);
+    }
+    if (mode === "ble") {
+      return bleRoom(gameId, seats, liveDeps);
+    }
     if (gameId === "triplet") {
       if (mode === "mail") return mailV2(undefined, enter);
-      if (mode === "live") return live("triplet", "", "", { catalog, enter, panel, duel });
       return localTriplet("", enter);
     }
     if (gameId === "duel") {
       if (mode === "mail") return duel("mail", { fragment: "" });
-      if (mode === "live") return live("duel", "", "", { catalog, enter, panel, duel });
       return duel("local");
     }
     if (gameId === "salvo") {
@@ -435,7 +457,6 @@ const shellCallbacks: ShellCallbacks = {
     }
     if (gameId === "orbit" || gameId === "veil") return expansion(gameId);
     if (gameId === "race" || gameId === "dice" || rules[gameId]) {
-      if (mode === "live") return live(gameId, "", "", { catalog, enter, panel, duel });
       if (mode === "mail") {
         if (seats === 2) return tableV2(gameId);
         return table(gameId, "", pack(random(32)), seats);
@@ -591,7 +612,19 @@ function route() {
     const d = daily(time);
     return challenge(d.id, d.seed, [], d, { catalog, panel, enter });
   }
-  if (f.startsWith("join.")) {
+  if (f.startsWith("live=")) {
+    const parsed = parseLiveFragment(f);
+    if (!parsed) {
+      shelf();
+      return fail("Invalid live room link. Ask for a new one.");
+    }
+    return liveRoom(
+      id || "dice",
+      { mode: "trystero", roomId: parsed.roomId, password: parsed.password },
+      liveDeps,
+    );
+  }
+  if (f.startsWith("join_") || f.startsWith("join.")) {
     try {
       const invite = parseInvite(f);
       return live(invite.id, invite.history, invite.code, {

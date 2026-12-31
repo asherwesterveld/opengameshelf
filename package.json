@@ -18,10 +18,12 @@
     "@capacitor/android": "8.7.2",
     "@capacitor/core": "8.7.2",
     "@capacitor/ios": "8.7.2",
+    "@capgo/capacitor-bluetooth-low-energy": "^8.2.12",
     "jsqr": "^1.4.0",
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "trystero": "^0.27.1"
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.2",
