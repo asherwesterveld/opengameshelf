@@ -950,6 +950,28 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
       </div>
     </section>
     <section>
+      <div class="section-head"><h2>Live Relay (TURN)</h2><span class="count-pill" id="turnStatusBadge">${userPrefs.turnUrl ? "Configured" : "Off"}</span></div>
+      <div class="group-list turn-card">
+        <label class="turn-field" for="prefTurnUrl">
+          <span>TURN or credential URL</span>
+          <input id="prefTurnUrl" type="url" inputmode="url" placeholder="turn:host:3478 or https://…workers.dev" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="turn-field" for="prefTurnUser">
+          <span>Username <small>(static TURN only)</small></span>
+          <input id="prefTurnUser" type="text" placeholder="Optional" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="turn-field" for="prefTurnCred">
+          <span>Credential <small>(static TURN only)</small></span>
+          <input id="prefTurnCred" type="password" placeholder="Optional" autocomplete="off">
+        </label>
+        <div class="turn-actions">
+          <button type="button" id="prefTurnSave">Save</button>
+          <button type="button" id="prefTurnClear" class="alt">Clear</button>
+        </div>
+      </div>
+      <p style="margin:8px 4px 0;font-size:12px;color:var(--text-secondary)">Optional. Helps Live games connect through VPNs, Tailscale, or strict mobile networks. Stored only on this device.</p>
+    </section>
+    <section>
       <div class="section-head"><h2>About</h2></div>
       <div class="group-list">
         <div class="group-row"><span>Open Game Shelf</span><small>v1.0.0</small></div>
@@ -1006,5 +1028,34 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
     saveUserPrefs(p);
     $("prefSound").setAttribute("aria-checked", String(p.sound));
     if (p.sound) playTap();
+  };
+
+  const turnUrlEl = $<HTMLInputElement>("prefTurnUrl");
+  const turnUserEl = $<HTMLInputElement>("prefTurnUser");
+  const turnCredEl = $<HTMLInputElement>("prefTurnCred");
+  turnUrlEl.value = userPrefs.turnUrl || "";
+  turnUserEl.value = userPrefs.turnUsername || "";
+  turnCredEl.value = userPrefs.turnCredential || "";
+
+  $("prefTurnSave").onclick = () => {
+    const p = readUserPrefs();
+    p.turnUrl = turnUrlEl.value.trim();
+    p.turnUsername = turnUserEl.value.trim();
+    p.turnCredential = turnCredEl.value.trim();
+    saveUserPrefs(p);
+    $("turnStatusBadge").textContent = p.turnUrl ? "Configured" : "Off";
+    showToast(p.turnUrl ? "TURN relay saved" : "TURN relay cleared");
+  };
+  $("prefTurnClear").onclick = () => {
+    const p = readUserPrefs();
+    p.turnUrl = "";
+    p.turnUsername = "";
+    p.turnCredential = "";
+    saveUserPrefs(p);
+    turnUrlEl.value = "";
+    turnUserEl.value = "";
+    turnCredEl.value = "";
+    $("turnStatusBadge").textContent = "Off";
+    showToast("TURN relay cleared");
   };
 }

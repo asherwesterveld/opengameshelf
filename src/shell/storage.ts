@@ -10,6 +10,9 @@ export type LibraryPrefs = {
 export type UserPrefs = {
   haptics: boolean;
   sound: boolean;
+  turnUrl?: string;
+  turnUsername?: string;
+  turnCredential?: string;
 };
 
 const LIB_KEY = "ogs:library:v1";
@@ -55,13 +58,24 @@ export function saveLibraryPrefs(prefs: LibraryPrefs): void {
 }
 
 export function readUserPrefs(): UserPrefs {
-  const fresh: UserPrefs = { haptics: true, sound: false };
+  const fresh: UserPrefs = {
+    haptics: true,
+    sound: false,
+    turnUrl: "",
+    turnUsername: "",
+    turnCredential: "",
+  };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return fresh;
+    const clean = (v: unknown) =>
+      typeof v === "string" ? v.trim().slice(0, 512) : "";
     return {
       haptics: saved.haptics !== false,
       sound: saved.sound === true,
+      turnUrl: clean(saved.turnUrl),
+      turnUsername: clean(saved.turnUsername),
+      turnCredential: clean(saved.turnCredential),
     };
   } catch {
     return fresh;
