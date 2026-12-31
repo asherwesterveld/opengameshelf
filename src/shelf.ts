@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import { paths, gameAt } from "./pages";
 import { openSheet } from "./paper";
+import { OGS_COMPACT_LOCKUP_SVG, OGS_LOCKUP_SVG } from "./brand";
 import {
   closeAllSheets,
   openJoinSheet,
@@ -105,8 +106,10 @@ function syncTabChrome(inGame: boolean) {
   if (inGame) {
     const label = activeTab === "shelf" ? "Shelf" : "Library";
     homeBtn.innerHTML = `<span aria-hidden="true">‹</span><span>${label}</span>`;
+    homeBtn.setAttribute("aria-label", `Back to ${label}`);
   } else {
-    homeBtn.innerHTML = `<b>▥</b><span>Open Game Shelf</span>`;
+    homeBtn.innerHTML = `${OGS_LOCKUP_SVG}${OGS_COMPACT_LOCKUP_SVG}`;
+    homeBtn.setAttribute("aria-label", "Open Game Shelf");
   }
   for (const el of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
     const active = el.dataset.tab === activeTab;

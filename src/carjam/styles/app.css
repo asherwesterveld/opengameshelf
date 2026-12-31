@@ -105,6 +105,7 @@ input, progress { accent-color: var(--primary); }
   text-decoration: none;
 }
 .shelf-link b { color: var(--primary); font-weight: 700; }
+.shelf-link svg { height: 30px; width: auto; display: block; max-width: 220px; }
 .shelf-link:hover { text-decoration: underline; }
 .top-nav-left { grid-area: brand; display: flex; align-items: center; gap: 10px; }
 .workbench-brand h1 { margin: 0; font: 700 2.05rem/1 var(--display-face); letter-spacing: -0.045em; }

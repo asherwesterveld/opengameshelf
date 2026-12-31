@@ -41,6 +41,7 @@ import { solveBoard } from './engine/solver';
 import type { PuzzleCard } from './engine/types';
 import { CAR_JAM_PATH, cardUrl } from './links';
 import { OfflinePack } from './OfflinePack';
+import { OGS_LOCKUP_SVG } from '../brand';
 import type { WorkerRequest, WorkerResponse } from './worker/generator.worker';
 
 const AboutModal = lazy(() =>
@@ -844,9 +845,12 @@ export const App: React.FC = () => {
   return (
     <div className={`app-root mode-${appMode}`}>
       <header className="ogs-shell-header no-print">
-        <a className="shelf-link" href="/" aria-label="Open Game Shelf">
-          <b aria-hidden="true">▥</b>Open Game Shelf
-        </a>
+        <a
+          className="shelf-link"
+          href="/"
+          aria-label="Open Game Shelf"
+          dangerouslySetInnerHTML={{ __html: OGS_LOCKUP_SVG }}
+        />
         <span className="ogs-shell-tag">
           {appMode === 'bulk' ? 'Car Jam · Print Studio' : 'Car Jam'}
         </span>

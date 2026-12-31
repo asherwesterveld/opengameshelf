@@ -25,13 +25,26 @@ export type GameDef = {
   category: string;
   playersLabel: string;
   seats: number[];
-  palette: "olive" | "teal" | "rust" | "gold" | "plum";
+  palette:
+    | "olive"
+    | "teal"
+    | "rust"
+    | "gold"
+    | "plum"
+    | "slate"
+    | "crimson"
+    | "lavender";
   desc: string;
   printable?: boolean;
   aliases?: string;
   launchModes: ("solo" | "local" | "mail" | "live")[];
 };
 
+// Balanced 8-palette assignment (2 games per palette):
+// Olive: Green Light, Pebble Banks | Teal: Echo Fleet, Tide Vault
+// Rust: Triplet, Mine Trail        | Gold: High Five, Snakes & Ladders
+// Plum: Twelve, Edge Market        | Slate: Dial Lock, Salvo Fleet
+// Crimson: Car Jam, Word Compass   | Lavender: Orbit Lines, Veil Run
 export const GAME_LIST: readonly GameDef[] = [
   {
     id: "dice",
@@ -41,7 +54,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Dice",
     playersLabel: "2–4P",
     seats: [2, 3, 4],
-    palette: "rust",
+    palette: "gold",
     desc: "Roll up to three times. Hold dice and bank one row each turn. Includes Quick (6) and Classic (13).",
     printable: true,
     aliases: "yahtzee dice scorecard",
@@ -55,7 +68,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Puzzle",
     playersLabel: "Solo",
     seats: [1],
-    palette: "gold",
+    palette: "crimson",
     desc: "Slide vehicles on a 6×6 grid to free the target car. Includes QR cards & print studio.",
     printable: true,
     aliases: "rush hour traffic puzzle",
@@ -69,7 +82,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Numbers",
     playersLabel: "Solo",
     seats: [1],
-    palette: "rust",
+    palette: "plum",
     desc: "Pick three cards per hand. Hit exactly 12 for 10 points without busting.",
     printable: true,
     aliases: "daily sum cards",
@@ -139,7 +152,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Strategy",
     playersLabel: "2P",
     seats: [2],
-    palette: "rust",
+    palette: "slate",
     desc: "Hide your 6×6 fleet and trade encrypted salvos by message or pass & play.",
     aliases: "naval battleship salvo",
     launchModes: ["local", "mail"],
@@ -152,7 +165,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Strategy",
     playersLabel: "2P",
     seats: [2],
-    palette: "teal",
+    palette: "olive",
     desc: "Take stones from one bank each turn. Take the last stone to win.",
     printable: true,
     aliases: "nim mancala stones",
@@ -166,7 +179,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Drafting",
     playersLabel: "2P",
     seats: [2],
-    palette: "gold",
+    palette: "plum",
     desc: "Claim a card from either end of the row. Highest total wins.",
     printable: true,
     aliases: "cards trade draft",
@@ -194,7 +207,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Logic",
     playersLabel: "Solo",
     seats: [1],
-    palette: "olive",
+    palette: "rust",
     desc: "Cross from the top row to the bottom while dodging hidden mines.",
     printable: true,
     aliases: "minesweeper sweep",
@@ -208,7 +221,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Word",
     playersLabel: "Solo",
     seats: [1],
-    palette: "gold",
+    palette: "crimson",
     desc: "Find the 4-letter word in eight guesses with directional alphabet hints.",
     printable: true,
     aliases: "letters spelling wordle",
@@ -222,7 +235,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Logic",
     playersLabel: "Solo",
     seats: [1],
-    palette: "plum",
+    palette: "slate",
     desc: "Crack four digits in six guesses with higher/lower feedback.",
     printable: true,
     aliases: "mastermind code safe",
@@ -236,7 +249,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Puzzle",
     playersLabel: "Solo",
     seats: [1],
-    palette: "teal",
+    palette: "lavender",
     desc: "Connect constellation paths across four challenges with shareable results.",
     printable: true,
     aliases: "stars space",
@@ -250,7 +263,7 @@ export const GAME_LIST: readonly GameDef[] = [
     category: "Strategy",
     playersLabel: "2P",
     seats: [2],
-    palette: "plum",
+    palette: "lavender",
     desc: "Six-leg hidden-route duel. Pass the phone before setting traps.",
     printable: true,
     aliases: "traps hidden route",
@@ -351,7 +364,7 @@ function renderCompactCard(
   const card = document.createElement("article");
   card.className = "ogs-card";
   card.dataset.game = g.id;
-  card.innerHTML = `<div class="ogs-card-art" data-palette="${g.palette}">${cardArt(g.artKey)}<button type="button" class="ogs-fav-btn" aria-pressed="${isFav}" aria-label="${isFav ? "Remove" : "Add"} ${g.title} favorite">${isFav ? "★" : "☆"}</button></div><div class="ogs-card-body"><h3 class="ogs-card-title">${g.title}</h3><p class="ogs-card-meta">${g.playersLabel} · ${g.category}</p></div>`;
+  card.innerHTML = `<div class="ogs-card-art" data-palette="${g.palette}">${cardArt(g.artKey)}</div><div class="ogs-card-body"><div class="ogs-card-head"><h3 class="ogs-card-title">${g.title}</h3><button type="button" class="ogs-fav-btn" aria-pressed="${isFav}" aria-label="${isFav ? "Remove" : "Favorite"} ${g.title}">${isFav ? "★" : "☆"}</button></div><p class="ogs-card-meta">${g.playersLabel} · ${g.category}</p></div>`;
   const favBtn = card.querySelector<HTMLButtonElement>(".ogs-fav-btn")!;
   favBtn.onclick = (e) => {
     e.stopPropagation();
@@ -404,7 +417,7 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
   const printHtml = g.printable
     ? `<button type="button" id="launchPrintBtn" class="launch-mode-btn secondary"><span>${g.id === "car" ? "Print studio" : "Print"}</span><span aria-hidden="true">⎙</span></button>`
     : "";
-  sheet.innerHTML = `<div class="sheet-handle"></div><div class="ogs-card-art" data-palette="${g.palette}" style="border-radius:14px;margin-bottom:14px">${cardArt(g.artKey)}<button type="button" id="launchFavBtn" class="ogs-fav-btn" aria-pressed="${favSet.has(g.id)}" aria-label="Toggle favorite">${favSet.has(g.id) ? "★" : "☆"}</button></div><div class="sheet-head" style="margin-bottom:6px"><h2>${g.title}</h2><span style="font-size:12px;color:var(--text-secondary)">${g.playersLabel} · ${g.category}</span></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">${g.desc}</p>${seatHtml}<div class="launch-modes">${modesHtml}${printHtml}</div>`;
+  sheet.innerHTML = `<div class="sheet-handle"></div><div class="ogs-card-art" data-palette="${g.palette}" style="border-radius:14px;margin-bottom:14px;border:1px solid var(--border-subtle)">${cardArt(g.artKey)}<button type="button" id="launchFavBtn" class="launch-fav-btn" aria-pressed="${favSet.has(g.id)}" aria-label="Toggle favorite">${favSet.has(g.id) ? "★" : "☆"}</button></div><div class="sheet-head" style="margin-bottom:6px"><h2>${g.title}</h2><span style="font-size:12px;color:var(--text-secondary)">${g.playersLabel} · ${g.category}</span></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">${g.desc}</p>${seatHtml}<div class="launch-modes">${modesHtml}${printHtml}</div>`;
   openModalSheet("launchSheet");
 
   $("launchFavBtn").onclick = () => {
