@@ -1,6 +1,19 @@
 import { picker, puzzles } from "./paperData";
 import { paths, gameAt } from "./pages";
 import { openSheet } from "./paper";
+import { parked, slot } from "./carjam/parking";
+import { renderLibrary } from "./library/index.js";
+import Games from "./expansion/Games";
+import { journal } from "./resume";
+import { createRoot } from "react-dom/client";
+import { createElement } from "react";
+import Duel from "./duel/Duel";
+import { Table } from "./App";
+import { RuleTable } from "./RuleTable";
+import { play as match, rules, daily, record } from "./engine/play";
+import { sonar, trail, draft, hints } from "./engine/games";
+import { native, shareBase } from "./platform";
+import { shareTurn } from "./share";
 const titles = {
   solo: "Green Light",
   triplet: "Triplet",
@@ -27,9 +40,6 @@ function enter(id, seed) {
   else if (location.pathname !== path)
     history.replaceState(null, "", path + location.hash);
 }
-import { parked, slot } from "./carjam/parking";
-import { renderLibrary } from "./library/index.js";
-import Games from "./expansion/Games";
 function expansion(id, level = 1) {
   enter(id);
   show("<div id=expansion class=play></div>");
@@ -38,7 +48,6 @@ function expansion(id, level = 1) {
     createElement(Games, { id, level, onFinish: () => saves.finish(id) }),
   );
 }
-import { journal } from "./resume";
 const saves = journal();
 function checkpoint(id, data) {
   if (!saves.save(id, data))
@@ -135,7 +144,7 @@ function progress() {
         rows.push("Car Jam: " + label);
         const meta = document.createElement("p");
         meta.textContent = label;
-        car.append(meta);
+        if (car) car.append(meta);
       }
     } catch {}
     if (saved && (saved.log || saved.peek)) {
@@ -298,11 +307,31 @@ function challenge(id, seed, actions = [], edition) {
     const game = sonar(sample(3));
     actions.forEach((i) => game.fire(i));
     if (game.won()) throw Error();
+    const shipsBar = document.createElement("div");
+    shipsBar.className = "sonar-hud";
+    $("panel").prepend(shipsBar);
+    function clearCrosshair() {
+      for (const btn of $("grid").querySelectorAll(".crosshair")) {
+        btn.classList.remove("crosshair");
+      }
+    }
+    function setCrosshair(idx) {
+      clearCrosshair();
+      const r = Math.floor(idx / 5),
+        c = idx % 5;
+      const btns = $("grid").children;
+      for (let j = 0; j < btns.length; j++) {
+        if (Math.floor(j / 5) === r || j % 5 === c) {
+          btns[j].classList.add("crosshair");
+        }
+      }
+    }
+    $("grid").onmouseleave = clearCrosshair;
     function render() {
       const count = game.shots.size;
-      status(
-        `${[...game.shots.values()].filter((v) => v === 9).length}/3 found · ${count} scans`,
-      );
+      const found = [...game.shots.values()].filter((v) => v === 9).length;
+      status(`${found}/3 found · ${count} scans`);
+      shipsBar.innerHTML = `<span class="sonar-pips" aria-label="${found} of 3 vessels found">${Array.from({ length: 3 }, (_, k) => `<i class="${k < found ? "hit" : ""}">${k < found ? "◆" : "◇"}</i>`).join("")}</span><span class="sonar-scans">${count} scans</span>`;
       grid(
         5,
         (b, i) => {
@@ -310,6 +339,12 @@ function challenge(id, seed, actions = [], edition) {
           b.textContent = v === 9 ? "◆" : (v ?? "·");
           b.disabled = v !== undefined || game.won();
           if (v === 9) b.className = "lit";
+          else if (v === 0) b.className = "clue-zero";
+          else if (v === 1) b.className = "clue-low";
+          else if (v !== undefined) b.className = "clue-high";
+          b.onmouseenter = () => setCrosshair(i);
+          b.onfocus = () => setCrosshair(i);
+          b.onblur = clearCrosshair;
         },
         (i) => {
           game.fire(i);
@@ -329,6 +364,14 @@ function challenge(id, seed, actions = [], edition) {
       game = trail(mines);
     actions.forEach((i) => game.step(i));
     if (game.end) throw Error();
+    const startEdge = document.createElement("div");
+    startEdge.className = "trail-edge";
+    startEdge.textContent = "START ↑ · top row";
+    const goalEdge = document.createElement("div");
+    goalEdge.className = "trail-edge goal";
+    goalEdge.textContent = "GOAL ↓ · bottom row";
+    $("grid").before(startEdge);
+    $("grid").after(goalEdge);
     function render() {
       status(
         game.path.length
@@ -339,23 +382,24 @@ function challenge(id, seed, actions = [], edition) {
         5,
         (b, i) => {
           const seen = game.path.includes(i);
+          const isMine = mines.includes(i);
+          const clue = game.clue(i);
           b.disabled = !game.can(i);
           b.textContent =
             seen || game.end
-              ? mines.includes(i)
+              ? isMine
                 ? "✳"
-                : game.clue(i)
+                : clue
               : b.disabled
                 ? ""
                 : "·";
-          b.className =
-            game.path.at(-1) === i
-              ? "lit"
-              : seen
-                ? "blue"
-                : b.disabled
-                  ? ""
-                  : "red";
+          if (game.end && isMine) b.className = "mine-hit";
+          else if (game.path.at(-1) === i) b.className = "lit";
+          else if (seen)
+            b.className =
+              clue === 0 ? "clue-zero" : clue === 1 ? "clue-low" : "clue-high";
+          else if (!b.disabled) b.className = "step-open";
+          else b.className = "";
         },
         (i) => {
           game.step(i);
@@ -368,22 +412,65 @@ function challenge(id, seed, actions = [], edition) {
     render();
   }
   if (id === "draft") {
-    const game = draft(Array.from({ length: 20 }, () => 1 + pick(6)));
-    actions.forEach((i) => game.take(i));
+    const deck = Array.from({ length: 20 }, () => 1 + pick(6));
+    const game = draft(deck);
+    const handScores = [];
+    let runningSum = 0;
+    let pickInHand = 0;
+    actions.forEach((i) => {
+      const cardVal = game.hand()[i];
+      runningSum += cardVal;
+      pickInHand++;
+      const sum = game.take(i);
+      if (sum) {
+        handScores.push(
+          sum === 12 ? 10 : sum < 12 ? Math.max(0, sum - 5) : 0,
+        );
+        runningSum = 0;
+        pickInHand = 0;
+      }
+    });
     if (game.done()) throw Error();
     let round = 1 + Math.floor(actions.length / 3);
+    const hud = document.createElement("div");
+    hud.className = "draft-hud";
+    $("grid").before(hud);
+    function renderHud() {
+      const preview =
+        runningSum === 12
+          ? "10 pts!"
+          : runningSum > 12
+            ? "Bust (0)"
+            : runningSum >= 6
+              ? `${runningSum - 5} pts if stopped`
+              : `Need ${12 - runningSum} for 12`;
+      hud.innerHTML = `<div class="draft-sum"><strong>Hand sum: ${runningSum} / 12</strong><span>${pickInHand}/3 cards · ${preview}</span></div><div class="draft-rounds" aria-label="Hand scores">${Array.from({ length: 5 }, (_, k) => `<span class="${k < handScores.length ? "done" : k === handScores.length ? "current" : ""}"><small>H${k + 1}</small><b>${k < handScores.length ? handScores[k] : "–"}</b></span>`).join("")}</div>`;
+    }
     function render(last = "") {
       status(`${game.score} points · Hand ${round}/5 ${last}`);
+      renderHud();
       grid(
         2,
         (b, i) => {
-          b.textContent = game.hand()[i];
+          const val = game.hand()[i];
+          b.innerHTML = `<span class="card-rank">${val}</span><span class="card-pips" aria-hidden="true">${"◆".repeat(val)}</span>`;
           b.disabled = game.selected.includes(i);
           if (b.disabled) b.className = "lit";
         },
         (i) => {
+          const val = game.hand()[i];
+          runningSum += val;
+          pickInHand++;
           const sum = game.take(i);
+          if (sum) {
+            handScores.push(
+              sum === 12 ? 10 : sum < 12 ? Math.max(0, sum - 5) : 0,
+            );
+            runningSum = 0;
+            pickInHand = 0;
+          }
           if (game.done()) {
+            renderHud();
             $("grid").replaceChildren();
             return finish(game.score + " / 50 points");
           }
@@ -406,25 +493,49 @@ function challenge(id, seed, actions = [], edition) {
       answer = word
         ? words[pick(words.length)]
         : Array.from({ length: 4 }, () => pick(10)).join("");
-    let left = word ? 8 : 6;
+    const maxTries = word ? 8 : 6;
+    let left = maxTries;
     status(left + " guesses left");
     $("grid").outerHTML =
-      `<ol id=history></ol><form id=form><label for=guess>${word ? "Four letters" : "Four digits"}</label><input required maxlength=4 minlength=4 id=guess autocomplete=off inputmode=${word ? "text" : "numeric"} pattern="${word ? "[A-Za-z]" : "[0-9]"}{4}"><button id=check>Check</button></form>`;
+      `<div class="clue-legend" aria-hidden="true"><span class="exact">✓ exact</span><span class="up">↑ ${word ? "later" : "higher"}</span><span class="down">↓ ${word ? "earlier" : "lower"}</span></div><ol id=history class="clue-history"></ol><div id="slots" class="clue-slots" aria-hidden="true"></div><form id=form class="clue-form"><label for=guess>${word ? "Four letters" : "Four digits"}</label><div class="clue-input-row"><input required maxlength=4 minlength=4 id=guess autocomplete=off inputmode=${word ? "text" : "numeric"} pattern="${word ? "[A-Za-z]" : "[0-9]"}{4}"><button id=check>Check</button></div></form>`;
+    function appendRow(guess) {
+      const marks = hints(answer, guess);
+      const li = document.createElement("li");
+      li.className = "clue-row";
+      for (let i = 0; i < 4; i++) {
+        const m = marks[i];
+        const tile = document.createElement("span");
+        tile.className =
+          "clue-tile " + (m === "✓" ? "exact" : m === "↑" ? "up" : "down");
+        tile.innerHTML = `<b class="clue-char">${guess[i]}</b><i class="clue-mark">${m}</i>`;
+        li.append(tile);
+      }
+      $("history").append(li);
+    }
+    function renderSlots() {
+      const el = $("slots");
+      if (!el) return;
+      el.replaceChildren();
+      for (let i = 0; i < left; i++) {
+        const row = document.createElement("div");
+        row.className = "clue-row empty";
+        row.innerHTML = "<span></span><span></span><span></span><span></span>";
+        el.append(row);
+      }
+    }
     if (actions.length >= left || actions.includes(answer)) throw Error();
     for (const guess of actions) {
-      const li = document.createElement("li");
-      li.textContent = guess + " " + hints(answer, guess).join("");
-      $("history").append(li);
+      appendRow(guess);
       left--;
     }
+    renderSlots();
     status(left + " guesses left");
     $("form").onsubmit = (e) => {
       e.preventDefault();
-      const guess = $("guess").value.toUpperCase(),
-        li = document.createElement("li");
-      li.textContent = guess + " " + hints(answer, guess).join("");
-      $("history").append(li);
+      const guess = $("guess").value.toUpperCase();
+      appendRow(guess);
       left--;
+      renderSlots();
       if (guess === answer || !left) {
         $("form").remove();
         finish(
@@ -441,19 +552,12 @@ function challenge(id, seed, actions = [], edition) {
     };
   }
 }
-import { createRoot } from "react-dom/client";
-import { createElement } from "react";
-import Duel from "./duel/Duel";
 function duel(mode, props = {}) {
   enter("duel");
   show("<div class=play id=duelPanel></div>");
   root = createRoot($("duelPanel"));
   root.render(createElement(Duel, { mode, ...props }));
 }
-import { Table } from "./App";
-import { RuleTable } from "./RuleTable";
-import { play as match, rules, daily, record } from "./engine/play";
-import { sonar, trail, draft, hints } from "./engine/games";
 let root;
 const catalog = {
   ...Object.fromEntries(
@@ -660,9 +764,12 @@ function output(text, label = "Share result") {
     }
   };
   if ($("share"))
-    $("share").onclick = () => navigator.share({ text }).catch(() => {});
+    $("share").onclick = () => {
+      const lines = text.split("\n");
+      const url = lines.length > 1 ? lines.pop() : "";
+      shareTurn(document.title, lines.join(" "), url);
+    };
 }
-import { native, shareBase } from "./platform";
 function link(fragment) {
   return shareBase() + "#" + fragment;
 }
@@ -683,9 +790,13 @@ function grid(n, draw, play) {
 }
 function solo(level, save) {
   enter("solo");
+  const pickerMarkup = `<nav class="junction-picker" aria-label="Junctions">${puzzles.map((_, idx) => `<button type="button" class="junction-btn${idx + 1 === level ? " active" : ""}" data-level="${idx + 1}" aria-current="${idx + 1 === level ? "true" : "false"}">${idx + 1}</button>`).join("")}</nav>`;
   show(
-    `<div class=play><small>Solo / Junction ${level}</small><h2>Green Light</h2><p>Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.</p><div class=row><span id=status role=status></span><button id=reset class=alt>Restart</button></div><div id=grid></div><section id=send></section><button id=next hidden>Next junction →</button></div>`,
+    `<div class=play><small>Solo / Junction ${level} of ${puzzles.length}</small><h2>Green Light</h2><p>Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.</p>${pickerMarkup}<div class=row><span id=status role=status></span><button id=reset class=alt>Restart</button></div><div id=grid></div><section id=send></section><button id=next hidden>Next junction →</button></div>`,
   );
+  for (const btn of document.querySelectorAll(".junction-btn")) {
+    btn.onclick = () => solo(Number(btn.dataset.level));
+  }
   const n = level < 4 ? 3 : 4,
     lights = Array(n * n).fill(true);
   let moves = 0;
@@ -778,15 +889,22 @@ function replay(log) {
 function triplet(mode) {
   enter("triplet");
   show(
-    `<div class=play><small>${mode}</small><h2>Triplet</h2><p>Make three in a row, including diagonals.</p><div id=status role=status></div><div id=grid></div><section id=send></section><div id=extra></div></div>`,
+    `<div class=play><small>${mode}</small><h2>Triplet</h2><p>Make three in a row, including diagonals.</p><div class="triplet-players" id="tripletTurn"><span data-p="0">◆ P1</span><span data-p="1">○ P2</span></div><div id=status role=status></div><div id=grid></div><section id=send></section><div id=extra></div></div>`,
   );
 }
 function board(log, allowed, play) {
   const s = replay(log);
+  const turnP = log.length % 2;
+  const bar = $("tripletTurn");
+  if (bar) {
+    for (const sp of bar.children) {
+      sp.className = !s.result && Number(sp.dataset.p) === turnP ? "active" : "";
+    }
+  }
   $("status").textContent =
     s.result ||
     (allowed
-      ? `Your turn · ${log.length % 2 ? "○" : "◆"}`
+      ? `Your turn · ${turnP ? "○" : "◆"}`
       : "Waiting for your friend");
   grid(
     4,
@@ -930,6 +1048,7 @@ function live(id, start = "", offer = "") {
     `<div class=play><small>Live nearby · WebRTC · Two players</small><h2>${title}</h2><p>Stay on this page. Send the invite link to a friend. They open it, tap Join game and send the answer back. Paste the answer here. Use a trusted chat: codes may reveal network addresses.</p><button id=host>Create invite</button><section id=send></section><label id=prompt for=signal>Or paste an invite</label><textarea id=signal maxlength=16000></textarea><button id=apply>Join game</button><p>No relay. If the connection fails, try By message instead.</p></div>`,
   );
   let host = false,
+    duelDone = false,
     log = start;
   if (offer) {
     $("signal").value = offer;
@@ -943,7 +1062,9 @@ function live(id, start = "", offer = "") {
   function stop() {
     if (epoch !== token) return;
     const complete =
-      log && (classic ? replay(log).result : match(id, log).done);
+      id === "duel"
+        ? duelDone
+        : Boolean(log && (classic ? replay(log).result : match(id, log).done));
     clear();
     if (complete) return;
     show(
@@ -1012,7 +1133,13 @@ function live(id, start = "", offer = "") {
       if (epoch !== token) return;
       if (id === "duel") {
         dc.onmessage = null;
-        duel("live", { host, channel: dc });
+        duel("live", {
+          host,
+          channel: dc,
+          onDone: () => {
+            duelDone = true;
+          },
+        });
         return;
       }
       if (classic) triplet("Live nearby · connected");

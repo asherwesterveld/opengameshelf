@@ -1,20 +1,50 @@
 import { useEffect, useRef, useState } from "react";
 import { fresh, random, replay, seal, extend, type Log } from "./game";
 import { pack, receive, unpack } from "./mail";
+import { shareBase } from "../platform";
+import { shareTurn } from "../share";
 
 type Props = {
   mode: "local" | "mail" | "live";
   host?: boolean;
   channel?: RTCDataChannel;
   fragment?: string;
+  onDone?: () => void;
 };
 type State = Awaited<ReturnType<typeof replay>>;
 type Receipt = { log: Log; secret?: string };
-const slot = (id: string) => "ogs:tide:d1:" + id;
-import { shareBase } from "../platform";
+const PREFIX = "ogs:tide:d1:";
+const slot = (id: string) => PREFIX + id;
 const url = (fragment: string) => shareBase() + "#" + fragment;
+const TOTAL_PEARLS = 6;
+const TIDE_STARS = [2, 3, 2];
 
-export default function Duel({ mode, host, channel, fragment }: Props) {
+function pruneReceipts(currentKey: string) {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(PREFIX)) keys.push(k);
+    }
+    if (keys.length <= 24) return;
+    for (const k of keys) {
+      if (k === currentKey) continue;
+      if (keys.length <= 24) break;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(k) ?? "null") as Receipt | null;
+        if (parsed?.log?.m && parsed.log.m.length >= 12) {
+          localStorage.removeItem(k);
+        }
+      } catch {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch {
+    // ignore storage quota/access errors
+  }
+}
+
+export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
   const local = mode === "local",
     mail = mode === "mail",
     live = mode === "live";
@@ -23,7 +53,8 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [key, setKey] = useState(() => (mail && !fragment ? random(32) : "")),
-    [out, setOut] = useState("");
+    [out, setOut] = useState(""),
+    [shareStatus, setShareStatus] = useState("");
   const secrets = useRef<string[]>([]),
     active = useRef(false),
     current = useRef<State | undefined>(undefined);
@@ -31,6 +62,7 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
     current.current = next;
     setState(next);
     setReady(false);
+    if (next.done) onDone?.();
   }
   useEffect(() => {
     active.current = true;
@@ -127,7 +159,9 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
           throw Error();
         if (!active.current) return;
         localStorage.setItem(name, JSON.stringify({ log: next, secret }));
+        pruneReceipts(name);
         setOut(url(message));
+        setShareStatus("");
       }
       if (live) {
         if (channel?.readyState !== "open") throw Error();
@@ -148,7 +182,7 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
   }
   const waiting = live && state?.player !== (host ? 0 : 1);
   return (
-    <div className="play">
+    <div className="play duel-play">
       <small>
         {local
           ? "Pass & play"
@@ -157,26 +191,32 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
             : "By message · encrypted"}
       </small>
       <h2>Tide Vault</h2>
-      <p>
-        Six pearls each. Secretly bid 0–4 per tide. Both pay; high bid takes the
-        stars (2, 3, 2). Ties carry forward; the last tie washes away. Most
-        stars wins, equal scores draw.
-      </p>
-      <p>
-        Friendly play only. Both bids lock before either opens. Players can
-        still abandon a round.
-      </p>
-      {mail && (
-        <>
+      <details className="rules-disclosure">
+        <summary>How to play</summary>
+        <p>
+          Six pearls each. Secretly bid 0–4 per tide. Both pay; high bid takes
+          the stars (2, 3, 2). Ties carry forward; the last tie washes away. Most
+          stars wins, equal scores draw.
+        </p>
+        <p>
+          Friendly play only. Both bids lock before either opens. Players can
+          still abandon a round.
+        </p>
+        {mail && (
           <p>
             Send the key separately once. Use the same browser throughout:
             clearing its storage loses pending bids. Exchange a link after every
             lock and reveal, including the final result.
           </p>
-          <label>
+        )}
+      </details>
+      {mail && (
+        <div className="duel-mail-box">
+          <label htmlFor="key">
             Shared key
             <input
               id="key"
+              type={fragment && !state ? "password" : "text"}
               autoComplete="off"
               spellCheck={false}
               style={{ width: "100%", boxSizing: "border-box" }}
@@ -191,7 +231,7 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
               Open turn
             </button>
           )}
-        </>
+        </div>
       )}
       {error && <p role="alert">{error}</p>}
       {live && !state && !host && (
@@ -199,21 +239,61 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
       )}
       {state && (
         <>
-          <div className="row">
-            {state.scores.map((score, i) => (
-              <strong key={i}>
-                P{i + 1} · {score} ★ · {state.coins[i]} pearls
-              </strong>
-            ))}
+          <div className="duel-scores" aria-label="Scores and pearls">
+            {state.scores.map((score, i) => {
+              const isActive = !state.done && !waiting && state.player === i;
+              const coins = state.coins[i];
+              return (
+                <div
+                  key={i}
+                  className={`duel-score-card${isActive ? " active" : ""}`}
+                >
+                  <div className="duel-score-head">
+                    <strong>P{i + 1}</strong>
+                    <span className="duel-stars">{score} ★</span>
+                  </div>
+                  <div
+                    className="duel-pearls"
+                    aria-label={`${coins} of ${TOTAL_PEARLS} pearls remaining`}
+                  >
+                    {Array.from({ length: TOTAL_PEARLS }, (_, j) => (
+                      <span
+                        key={j}
+                        aria-hidden="true"
+                        className={j < coins ? "pearl on" : "pearl off"}
+                      >
+                        {j < coins ? "●" : "○"}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          {state.rounds.map(({ a, b, pot }, i) => (
-            <p key={i}>
-              Tide {i + 1} · P1 bid {a} / P2 bid {b} ·{" "}
-              {a === b ? "Tie" : `P${a > b ? 1 : 2} +${pot} ★`}
-            </p>
-          ))}
+          <div className="duel-tides" aria-label="Tide progress">
+            {TIDE_STARS.map((base, i) => {
+              const round = state.rounds[i];
+              const isCurrent = !state.done && state.rounds.length === i;
+              const label = round
+                ? round.a === round.b
+                  ? `Tie (${round.a}/${round.b})`
+                  : `P${round.a > round.b ? 1 : 2} +${round.pot}★ (${round.a}/${round.b})`
+                : isCurrent
+                  ? `Pot: ${state.pot}★`
+                  : `${base}★`;
+              return (
+                <div
+                  key={i}
+                  className={`duel-tide${round ? " done" : isCurrent ? " current" : ""}`}
+                >
+                  <small>Tide {i + 1}</small>
+                  <span>{label}</span>
+                </div>
+              );
+            })}
+          </div>
           {state.done ? (
-            <>
+            <div className="duel-result-card">
               <h3 id="duelResult" role="status">
                 {state.scores[0] === state.scores[1]
                   ? "Draw"
@@ -227,7 +307,7 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
                   Play again
                 </button>
               )}
-            </>
+            </div>
           ) : (
             <>
               <h3>
@@ -251,7 +331,10 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
                       : `Player ${state.player + 1} · reveal locked bid`}
                   </button>
                 ) : local && !ready ? (
-                  <>
+                  <div className="duel-curtain">
+                    <span aria-hidden="true" className="duel-seal">
+                      ◇
+                    </span>
                     <p role="status">
                       Pass to Player {state.player + 1}. Other player, look
                       away.
@@ -263,22 +346,25 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
                     >
                       I’m Player {state.player + 1} · ready
                     </button>
-                  </>
+                  </div>
                 ) : (
                   <>
                     <p>Player {state.player + 1} · tap to lock your bid</p>
-                    <div className="row">
+                    <div className="duel-bids">
                       {Array.from(
                         { length: 1 + Math.min(4, state.coins[state.player]) },
                         (_, n) => (
                           <button
                             key={n}
                             id={"bid" + n}
-                            style={{ minWidth: 44, minHeight: 44 }}
+                            className="duel-bid-card"
                             disabled={busy}
                             onClick={() => act(n)}
                           >
-                            {n}
+                            <span className="duel-bid-num">{n}</span>
+                            <span className="duel-bid-dots" aria-hidden="true">
+                              {n === 0 ? "–" : "●".repeat(n)}
+                            </span>
                           </button>
                         ),
                       )}
@@ -288,17 +374,42 @@ export default function Duel({ mode, host, channel, fragment }: Props) {
             </>
           )}
           {out && (
-            <label>
-              Send {state.done ? "the result" : "this turn"} to Player{" "}
-              {state.player + 1}
+            <div className="duel-share-box">
+              <label htmlFor="out">
+                Send {state.done ? "the result" : "this turn"} to Player{" "}
+                {state.player + 1}
+              </label>
               <textarea
                 style={{ width: "100%", boxSizing: "border-box" }}
                 id="out"
                 value={out}
                 readOnly
+                rows={3}
                 onFocus={(e) => e.target.select()}
               />
-            </label>
+              <div className="row">
+                <button
+                  type="button"
+                  className="alt"
+                  onClick={async () => {
+                    const msg = state.done
+                      ? "Tide Vault · Final result"
+                      : `Tide Vault · Tide ${state.rounds.length + 1} · Your turn`;
+                    const res = await shareTurn("Tide Vault", msg, out);
+                    setShareStatus(
+                      res === "copied"
+                        ? "Link copied"
+                        : res === "failed"
+                          ? "Select and copy the link above"
+                          : "",
+                    );
+                  }}
+                >
+                  Share / Copy link
+                </button>
+                {shareStatus && <small role="status">{shareStatus}</small>}
+              </div>
+            </div>
           )}
         </>
       )}

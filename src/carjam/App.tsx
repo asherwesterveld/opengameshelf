@@ -454,8 +454,8 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.title =
       appMode === 'bulk'
-        ? 'Car Jam — Bulk Rush Hour Card Generator & Print Studio'
-        : 'Car Jam — Play Rush Hour Game Online & Free Rush Hour Card Generator';
+        ? 'Car Jam Print Studio · Open Game Shelf'
+        : 'Car Jam · Open Game Shelf';
   }, [appMode]);
 
   const syncControlsToCard = useCallback((card: PuzzleCard) => {
@@ -843,10 +843,17 @@ export const App: React.FC = () => {
 
   return (
     <div className={`app-root mode-${appMode}`}>
+      <header className="ogs-shell-header no-print">
+        <a className="shelf-link" href="/" aria-label="Open Game Shelf">
+          <b aria-hidden="true">▥</b>Open Game Shelf
+        </a>
+        <span className="ogs-shell-tag">
+          {appMode === 'bulk' ? 'Car Jam · Print Studio' : 'Car Jam'}
+        </span>
+      </header>
       <div className="carjam-workspace no-print">
         <aside className="workspace-rail" aria-label="Car Jam tools">
           <header className="top-nav no-print">
-            <a className="shelf-link" href="/" aria-label="Open Game Shelf"><span aria-hidden="true">←</span> Open Game Shelf</a>
             <div className="top-nav-left">
               <button
                 type="button"
@@ -1125,6 +1132,10 @@ export const App: React.FC = () => {
 
         <OfflinePack />
       </div>
+
+      <footer className="ogs-shell-footer no-print">
+        Games run in your browser.<span>opengameshelf.org</span>
+      </footer>
 
       {selectedCard && (
         <Suspense fallback={null}>

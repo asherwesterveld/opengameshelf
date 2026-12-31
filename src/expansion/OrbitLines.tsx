@@ -71,8 +71,11 @@ export default function OrbitLines({ challenge, finish, replay }: { challenge: C
       </div>
     </div>
     <div className="ex-quota" aria-label="Lights placed versus target">
-      {ORBIT_ROWS.map((row) => <span data-met={rowCounts[row] === rows[row]} key={row} aria-label={`Row ${letters[row]}: ${rowCounts[row]} of ${rows[row]}`}>{letters[row]} <strong>{rowCounts[row]}/{rows[row]}</strong></span>)}
-      <span data-met={moonCount === moons} aria-label={`Moons: ${moonCount} of ${moons}`}>◐ <strong>{moonCount}/{moons}</strong></span>
+      {ORBIT_ROWS.map((row) => {
+        const met = rowCounts[row] === rows[row];
+        return <span data-met={met} data-error={state.checked && !met ? "true" : undefined} key={row} aria-label={`Row ${letters[row]}: ${rowCounts[row]} of ${rows[row]}`}>{letters[row]} <strong>{rowCounts[row]}/{rows[row]}</strong></span>;
+      })}
+      <span data-met={moonCount === moons} data-error={state.checked && moonCount !== moons ? "true" : undefined} aria-label={`Moons: ${moonCount} of ${moons}`}>◐ <strong>{moonCount}/{moons}</strong></span>
     </div>
     {!state.solved ? <>
       <p role="status">{state.checked ? wrong : `${filled}/${columns} columns filled. Tap a chosen light again to clear it.`}</p>

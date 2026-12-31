@@ -122,6 +122,7 @@ export function Race({
 }) {
   const [repeat, replay] = useState(0);
   const actor = (log.length - 1) % totals.length,
+    nextPlayer = log.length % totals.length,
     die = Number(log.at(-1) || 0);
   const origin = log
     ? match("race", log.slice(0, -1), totals.length).totals[actor]
@@ -139,7 +140,11 @@ export function Race({
     <div className="race-game">
       <div className="players">
         {totals.map((v, i) => (
-          <span key={i} style={{ borderColor: colors[i] }}>
+          <span
+            key={i}
+            className={play && nextPlayer === i ? "active" : ""}
+            style={{ borderColor: colors[i] }}
+          >
             <b style={{ color: colors[i] }}>
               {symbols[i]} P{i + 1}
             </b>{" "}
