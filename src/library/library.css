@@ -69,9 +69,10 @@
   margin: 18px 0 0;
 }
 .game-library .library-card {
-  --art-ink: #c6cd7b;
   --art-paper: #293021;
   --art-base: #424831;
+  --art-edge: #656e4b;
+  --art-ink: #c6cd7b;
   position: relative;
   align-items: stretch;
   background: var(--lib-card);
@@ -81,10 +82,13 @@
   margin: 0;
 }
 .game-library .library-card.car { flex-direction: column; gap: 0; }
-.game-library .library-card[data-palette="teal"] { --art-ink: #9cd0ba; --art-paper: #233633; --art-base: #345651; }
-.game-library .library-card[data-palette="rust"] { --art-ink: #ffb382; --art-paper: #4c2e27; --art-base: #704538; }
-.game-library .library-card[data-palette="gold"] { --art-ink: #f6c97b; --art-paper: #513c29; --art-base: #685132; }
-.game-library .library-card[data-palette="plum"] { --art-ink: #edadd0; --art-paper: #483443; --art-base: #5e4153; }
+.game-library .library-card[data-palette="teal"] { --art-paper: #233633; --art-base: #345651; --art-edge: #507f78; --art-ink: #9cd0ba; }
+.game-library .library-card[data-palette="rust"] { --art-paper: #4c2e27; --art-base: #704538; --art-edge: #9b6451; --art-ink: #ffb382; }
+.game-library .library-card[data-palette="gold"] { --art-paper: #513c29; --art-base: #685132; --art-edge: #937649; --art-ink: #f6c97b; }
+.game-library .library-card[data-palette="plum"] { --art-paper: #483443; --art-base: #5e4153; --art-edge: #865d76; --art-ink: #edadd0; }
+.game-library .library-card[data-palette="slate"] { --art-paper: #24303d; --art-base: #354759; --art-edge: #536c85; --art-ink: #9fc2e6; }
+.game-library .library-card[data-palette="crimson"] { --art-paper: #452428; --art-base: #66353b; --art-edge: #914e56; --art-ink: #f29ca3; }
+.game-library .library-card[data-palette="lavender"] { --art-paper: #322b45; --art-base: #493f63; --art-edge: #6d5f8f; --art-ink: #c4b5ed; }
 .game-library .library-card > :is(.art, .stamp, small),
 .game-library .library-card.car > div > small { display: none; }
 .game-library .library-cover {

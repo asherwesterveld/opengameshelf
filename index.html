@@ -8,22 +8,28 @@
     />
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#191c1b" />
+    <link rel="icon" type="image/svg+xml" href="/ogs-mark.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon192.png" />
     <title>Open Game Shelf</title>
   </head>
   <body>
     <header class="app-header">
-      <button id="home" type="button"><b>▥</b><span>Open Game Shelf</span></button>
+      <button id="desktopHome" type="button" aria-label="Open Game Shelf"></button>
       <nav id="desktopTabs" class="desktop-tabs" aria-label="Primary navigation">
         <button type="button" class="desktop-tab" data-tab="library" aria-current="page">Library</button>
         <button type="button" class="desktop-tab" data-tab="shelf">Shelf</button>
         <button type="button" class="desktop-tab" data-tab="you">You</button>
       </nav>
-      <div id="topActions" class="top-actions">
-        <button id="joinTop" type="button" class="top-pill">Join</button>
+      <button id="paper" type="button" class="alt" hidden>Print</button>
+    </header>
+    <header id="gameTopStrip" class="game-top-strip">
+      <button id="home" type="button" class="strip-icon-btn" aria-label="Back to Library">‹</button>
+      <span id="gameStripTitle" class="strip-title"></span>
+      <div class="strip-actions">
+        <button id="rulesBtn" type="button" class="strip-icon-btn" aria-label="How to play">?</button>
+        <button id="overflowBtn" type="button" class="strip-icon-btn" aria-label="Game options">⋯</button>
       </div>
-      <button id="paper" class="alt" hidden>Print</button>
     </header>
     <main>
       <div id="view"></div>
@@ -58,6 +64,8 @@
     <div id="filterSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Filters"></div>
     <div id="launchSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Launch game"></div>
     <div id="joinSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Join a game"></div>
+    <div id="rulesSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="How to play"></div>
+    <div id="overflowSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Game options"></div>
     <div id="appToast" class="app-toast" role="status" aria-live="polite">
       <span id="toastMsg"></span>
       <button id="toastUndo" type="button" hidden>Undo</button>

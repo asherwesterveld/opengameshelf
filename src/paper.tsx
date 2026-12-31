@@ -5,6 +5,7 @@ import { ORBITS } from "./expansion/orbit";
 import { rules } from "./engine/play";
 import { paths } from "./pages";
 import { puzzles, picker } from "./paperData";
+import { OGS_LOCKUP_SVG } from "./brand";
 import "./paper.css";
 const repeat = (n: number) => Array.from({ length: n }, (_, i) => i);
 function Grid({
@@ -280,7 +281,11 @@ export function openSheet(id: string, title: string, seed = 1) {
         <button onClick={() => window.print()}>Print or save PDF</button>
       </div>
       <section className={"sheet sheet-" + id}>
-        <div>OPEN GAME SHELF　/　opengameshelf.org/{paths[id]}</div>
+        <div
+          className="print-brand"
+          dangerouslySetInnerHTML={{ __html: OGS_LOCKUP_SVG }}
+        />
+        <div className="print-url">opengameshelf.org/{paths[id]}</div>
         <h2>{title}</h2>
         <Content id={id} seed={seed} />
       </section>

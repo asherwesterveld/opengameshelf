@@ -843,14 +843,6 @@ export const App: React.FC = () => {
 
   return (
     <div className={`app-root mode-${appMode}`}>
-      <header className="ogs-shell-header no-print">
-        <a className="shelf-link" href="/" aria-label="Open Game Shelf">
-          <b aria-hidden="true">▥</b>Open Game Shelf
-        </a>
-        <span className="ogs-shell-tag">
-          {appMode === 'bulk' ? 'Car Jam · Print Studio' : 'Car Jam'}
-        </span>
-      </header>
       <div className="carjam-workspace no-print">
         <aside className="workspace-rail" aria-label="Car Jam tools">
           <header className="top-nav no-print">

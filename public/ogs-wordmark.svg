@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 46" width="290" height="46" fill="none">
+    <rect x="4.0" y="4.0" width="27" height="38" rx="4.5" fill="#483443" stroke="#edadd0" stroke-width="2"/>
+    <text x="17.5" y="30.4" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="21" font-weight="700" fill="#edadd0">O</text>
+    <text x="35.0" y="32.5" font-family="'Fraunces', Georgia, serif" font-size="28" font-weight="600" fill="#f3efe6">pen</text>
+    <rect x="99.7" y="4.0" width="27" height="38" rx="4.5" fill="#293021" stroke="#c6cd7b" stroke-width="2"/>
+    <text x="113.2" y="30.4" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="21" font-weight="700" fill="#c6cd7b">G</text>
+    <text x="130.7" y="32.5" font-family="'Fraunces', Georgia, serif" font-size="28" font-weight="600" fill="#f3efe6">ame</text>
+    <rect x="202.4" y="4.0" width="27" height="38" rx="4.5" fill="#4c2e27" stroke="#ffb382" stroke-width="2"/>
+    <text x="215.9" y="30.4" text-anchor="middle" font-family="'Fraunces', Georgia, serif" font-size="21" font-weight="700" fill="#ffb382">S</text>
+    <text x="233.4" y="32.5" font-family="'Fraunces', Georgia, serif" font-size="28" font-weight="600" fill="#f3efe6">helf</text>
+</svg>

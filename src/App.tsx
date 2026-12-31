@@ -63,63 +63,68 @@ export function Table({
     kind === "dice" && local && !log && rolls === 0 && classicTurn === 0;
   return (
     <>
-      <div role="status" id="status">
-        {done ? (
-          <span id="winner">
-            {leaders.length > 1
-              ? "Draw · players " + leaders.join(", ")
-              : `Player ${leaders[0]} wins!`}
-          </span>
-        ) : active ? (
-          `Player ${p + 1} to move`
-        ) : (
-          "Waiting for a reply"
-        )}
+      <div className="game-status-strip">
+        <div role="status" id="status">
+          {done ? (
+            <span id="winner">
+              {leaders.length > 1
+                ? "Draw · players " + leaders.join(", ")
+                : `Player ${leaders[0]} wins!`}
+            </span>
+          ) : active ? (
+            local ? `Player ${p + 1} to move` : `Your turn · Player ${p + 1}`
+          ) : (
+            "Waiting for a reply"
+          )}
+        </div>
+        <span className="game-status-mode">
+          {local ? "Pass & Play" : "By message"}
+        </span>
       </div>
-      {kind === "race" ? (
-        <Race
-          totals={totals}
-          log={log}
-          play={active ? () => play?.(log + roll()) : undefined}
-        />
-      ) : (
-        <>
-          {showModeToggle && (
-            <div className="mode-preset-row" role="group" aria-label="Scorecard variant">
-              <button
-                type="button"
-                className={!classicMode ? "active" : "alt"}
-                onClick={() => setClassicMode(false)}
-              >
-                Quick (6)
-              </button>
-              <button
-                type="button"
-                className={classicMode ? "active" : "alt"}
-                onClick={() => setClassicMode(true)}
-              >
-                Classic (13)
-              </button>
-            </div>
-          )}
-          {!useClassic && log && (
-            <div className="last-hand">
-              <span>
-                P{((quick.turn - 1) % seats) + 1} ·{" "}
-                {rows[+log.at(-6)!].split(" ·")[0]}
-              </span>
-              {log
-                .slice(-5)
-                .split("")
-                .map((v, i) => (
-                  <span key={i} aria-label={v}>
-                    <Die n={+v} />
-                  </span>
-                ))}
-            </div>
-          )}
-          {active && (
-            <>
+      <div className="game-play-area">
+        {kind === "race" ? (
+          <Race
+            totals={totals}
+            log={log}
+            play={active ? () => play?.(log + roll()) : undefined}
+          />
+        ) : (
+          <>
+            {showModeToggle && (
+              <div className="mode-preset-row" role="group" aria-label="Scorecard variant">
+                <button
+                  type="button"
+                  className={!classicMode ? "active" : "alt"}
+                  onClick={() => setClassicMode(false)}
+                >
+                  Quick (6)
+                </button>
+                <button
+                  type="button"
+                  className={classicMode ? "active" : "alt"}
+                  onClick={() => setClassicMode(true)}
+                >
+                  Classic (13)
+                </button>
+              </div>
+            )}
+            {!useClassic && log && (
+              <div className="last-hand">
+                <span>
+                  P{((quick.turn - 1) % seats) + 1} ·{" "}
+                  {rows[+log.at(-6)!].split(" ·")[0]}
+                </span>
+                {log
+                  .slice(-5)
+                  .split("")
+                  .map((v, i) => (
+                    <span key={i} aria-label={v}>
+                      <Die n={+v} />
+                    </span>
+                  ))}
+              </div>
+            )}
+            {active && (
               <div className="dice" aria-label="Hold dice between rolls">
                 {dice.length === 0
                   ? Array.from({ length: 5 }, (_, i) => (
@@ -146,102 +151,90 @@ export function Table({
                       </button>
                     ))}
               </div>
-              <div className="roll-row">
+            )}
+            <div
+              className="ledger"
+              style={{
+                gridTemplateColumns: `minmax(0,1fr) repeat(${seats}, minmax(28px,12%))`,
+              }}
+            >
+              <b>Scorecard</b>
+              {totals.map((_, i) => (
+                <b key={i} className={!done && p === i ? "turn" : ""}>
+                  P{i + 1}
+                </b>
+              ))}
+              {activeRows.map((r, i) => (
                 <button
-                  id="roll"
-                  disabled={rolls === 3}
+                  key={i}
+                  id={"score" + i}
+                  disabled={!active || !rolls || i in cards[p]}
                   onClick={() => {
-                    const nextDice = Array.from({ length: 5 }, (_, i) =>
-                      held[i] ? dice[i] : roll(),
-                    );
-                    setDice(nextDice);
-                    onHand?.({ dice: nextDice, held, rolls: rolls + 1 });
-                    setRolls(rolls + 1);
+                    if (useClassic) {
+                      const nextCards = cards.map((c, j) =>
+                        j === p ? { ...c, [i]: scoreRow(dice)[i] } : c,
+                      );
+                      setClassicCards(nextCards);
+                      setClassicTurn((t) => t + 1);
+                      setDice([]);
+                      setHeld(Array(5).fill(false));
+                      setRolls(0);
+                    } else {
+                      play?.(log + i + dice.join(""));
+                    }
                   }}
                 >
-                  {rolls ? `Reroll · ${3 - rolls} left` : "Roll five"}
+                  <span>{r}</span>
+                  {cards.map((c, j) => {
+                    const option = active && rolls > 0 && j === p && !(i in c);
+                    return (
+                      <strong key={j} className={option ? "option" : ""}>
+                        {option ? "+" + scoreRow(dice)[i] : (c[i] ?? "–")}
+                      </strong>
+                    );
+                  })}
                 </button>
-                <span
-                  className="roll-pips"
-                  aria-label={`${3 - rolls} rolls remaining`}
-                >
-                  {[0, 1, 2].map((k) => (
-                    <i
-                      key={k}
-                      aria-hidden="true"
-                      className={k < 3 - rolls ? "on" : ""}
-                    />
+              ))}
+              {useClassic && (
+                <>
+                  <b>Upper +35 (63+)</b>
+                  {upperTotals.map((u, j) => (
+                    <b key={j}>{u >= 63 ? "+35" : `${u}/63`}</b>
                   ))}
-                </span>
-              </div>
-            </>
-          )}
-          <div
-            className="ledger"
-            style={{
-              gridTemplateColumns: `minmax(0,1fr) repeat(${seats}, minmax(28px,12%))`,
+                </>
+              )}
+              <b>Total</b>
+              {totals.map((score, j) => (
+                <b key={j} className={done && score === best ? "turn" : ""}>
+                  {score}
+                </b>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+      {kind === "dice" && active && (
+        <div className="game-action-bar">
+          <button
+            id="roll"
+            className="cta-primary"
+            disabled={rolls === 3}
+            onClick={() => {
+              const nextDice = Array.from({ length: 5 }, (_, i) =>
+                held[i] ? dice[i] : roll(),
+              );
+              setDice(nextDice);
+              onHand?.({ dice: nextDice, held, rolls: rolls + 1 });
+              setRolls(rolls + 1);
             }}
           >
-            <b>Scorecard</b>
-            {totals.map((_, i) => (
-              <b key={i} className={!done && p === i ? "turn" : ""}>
-                P{i + 1}
-              </b>
-            ))}
-            {activeRows.map((r, i) => (
-              <button
-                key={i}
-                id={"score" + i}
-                disabled={!active || !rolls || i in cards[p]}
-                onClick={() => {
-                  if (useClassic) {
-                    const nextCards = cards.map((c, j) =>
-                      j === p ? { ...c, [i]: scoreRow(dice)[i] } : c,
-                    );
-                    setClassicCards(nextCards);
-                    setClassicTurn((t) => t + 1);
-                    setDice([]);
-                    setHeld(Array(5).fill(false));
-                    setRolls(0);
-                  } else {
-                    play?.(log + i + dice.join(""));
-                  }
-                }}
-              >
-                <span>{r}</span>
-                {cards.map((c, j) => {
-                  const option = active && rolls > 0 && j === p && !(i in c);
-                  return (
-                    <strong key={j} className={option ? "option" : ""}>
-                      {option ? "+" + scoreRow(dice)[i] : (c[i] ?? "–")}
-                    </strong>
-                  );
-                })}
-              </button>
-            ))}
-            {useClassic && (
-              <>
-                <b>Upper +35 (63+)</b>
-                {upperTotals.map((u, j) => (
-                  <b key={j}>{u >= 63 ? "+35" : `${u}/63`}</b>
-                ))}
-              </>
-            )}
-            <b>Total</b>
-            {totals.map((score, j) => (
-              <b key={j} className={done && score === best ? "turn" : ""}>
-                {score}
-              </b>
-            ))}
-          </div>
-          {active && (
-            <p>
-              {rolls
-                ? "Tap a die to hold it. Pick a highlighted score to end your turn."
-                : "Roll up to three times per turn. Fill each row once."}
-            </p>
-          )}
-        </>
+            {rolls === 0
+              ? "Roll five · 3 left"
+              : rolls < 3
+                ? `Reroll · ${3 - rolls} left`
+                : "Pick a scorecard row"}
+          </button>
+        </div>
       )}
     </>
   );

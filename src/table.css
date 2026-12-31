@@ -75,23 +75,37 @@
   padding: 14px 0;
   min-height: 44px;
 }
+.dice {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 10px 0 12px;
+}
 .dice button {
   display: grid;
-  justify-items: center;
-  gap: 4px;
-  padding: 6px 0;
-  font-size: 12px;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  font-size: 11px;
+  line-height: 1;
   border: 2px solid transparent;
-  min-height: 70px;
+  border-radius: 12px;
 }
 .dice button[aria-pressed="true"] {
   border-color: #ffd479;
   background: #3c3928;
   color: #ffda87;
-  transform: translateY(-4px);
+  transform: translateY(-2px);
 }
 .dice .pip {
-  width: min(44px, 12vw);
+  width: 58%;
+  height: auto;
+  max-width: 44px;
 }
 .ledger {
   display: grid;
@@ -283,43 +297,19 @@
   margin-bottom: 10px;
 }
 
-/* High Five placeholder slots & roll pips */
+/* High Five placeholder slots */
 .die-slot {
+  width: 100%;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
   display: grid;
   place-items: center;
-  min-height: 70px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 2px dashed #4f5446;
   background: #222622;
   color: #7c7e70;
   font: 700 22px Georgia, serif;
-}
-.roll-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-.roll-row #roll {
-  flex: 1;
-}
-.roll-pips {
-  display: inline-flex;
-  gap: 5px;
-  align-items: center;
-  padding: 6px 8px;
-  border-radius: 99px;
-  background: #242826;
-  border: 1px solid #45493f;
-}
-.roll-pips i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #3f433a;
-}
-.roll-pips i.on {
-  background: #f4c462;
 }
 
 /* Edge Market & Pebble Banks polish */

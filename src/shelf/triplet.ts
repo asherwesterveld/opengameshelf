@@ -162,6 +162,8 @@ export function mailV2(
   }
 
   if (!fragment) {
+    $("send").innerHTML =
+      `<p class="mail-hint">By message: play your first turn below to generate an encrypted invite link to send.</p>`;
     board("", true, async (next) => {
       board(next, false, () => {});
       try {
@@ -169,9 +171,13 @@ export function mailV2(
         if (token === epoch) {
           output(link(created.fragment), "Send this v2 turn link");
         }
-      } catch {
+      } catch (err) {
         if (token === epoch) {
-          fail("Encryption failed. Use HTTPS or localhost.");
+          fail(
+            err instanceof Error && err.message
+              ? `Could not encrypt move: ${err.message}`
+              : "Encryption failed. Use HTTPS or localhost.",
+          );
         }
       }
     });
@@ -188,6 +194,8 @@ export function mailV2(
         board(log, false, () => {});
         return;
       }
+      $("send").innerHTML =
+        `<p class="mail-hint">By message: play your turn below to generate the encrypted reply link.</p>`;
       board(log, true, async (next) => {
         board(next, false, () => {});
         try {
@@ -203,9 +211,13 @@ export function mailV2(
               done ? "Share final result" : "Send this v2 turn link",
             );
           }
-        } catch {
+        } catch (err) {
           if (token === epoch) {
-            fail("Could not encrypt move. Check browser storage.");
+            fail(
+              err instanceof Error && err.message
+                ? `Could not encrypt move: ${err.message}`
+                : "Could not encrypt move. Check browser storage.",
+            );
           }
         }
       });

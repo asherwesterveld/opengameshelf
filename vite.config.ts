@@ -47,8 +47,8 @@ export default defineConfig({
           .map((f) => `${f.parentPath}/${f.name}`.replace(/\\/g, "/").slice(4))
           .filter(
             (p) =>
-              /^\/(assets|db|carjam)\//.test(p) ||
-              /^\/(index\.html|carjam\.html|manifest\.webmanifest|icon(192|512)\.png)$/.test(
+              /^\/(assets|db|carjam|fonts)\//.test(p) ||
+              /^\/(index\.html|carjam\.html|manifest\.webmanifest|icon(192|512)\.png|ogs-(mark|wordmark|lockup)\.svg)$/.test(
                 p,
               ),
           )

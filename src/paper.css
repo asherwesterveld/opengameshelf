@@ -23,6 +23,32 @@
   padding: 4%;
   text-align: center;
 }
+.print-brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.print-brand svg {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+.print-brand svg :is(rect, path) {
+  fill: #ffffff !important;
+  stroke: #111111 !important;
+}
+.print-brand svg :is(line, circle) {
+  stroke: #111111 !important;
+}
+.print-brand svg text {
+  fill: #111111 !important;
+}
+.print-url {
+  font: 600 11px ui-monospace, monospace;
+  color: #444;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
 .sheet p {
   color: inherit;
   text-align: left;
