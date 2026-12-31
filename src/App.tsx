@@ -1,33 +1,46 @@
 import { useState } from "react";
 import { Race, Die } from "./Race";
-import { classicPoints, classicRows, match, points } from "./engine/games";
+import { classicPoints, classicRows, match } from "./engine/games";
 import { playRoll, playTap } from "./shell/sound";
 const roll = () => Math.floor(Math.random() * 6) + 1;
-export const rows = [
-  "Evens · sum",
-  "Odds · sum",
-  "Three alike · sum",
-  "All different · 25",
-  "Five alike · 40",
-  "Free choice · sum",
+export const rows = classicRows;
+
+const LOWER_BADGES: { label: string; short?: string }[] = [
+  { label: "3×" },
+  { label: "4×" },
+  { label: "⌂" },
+  { label: "Sm", short: "str" },
+  { label: "Lg", short: "str" },
+  { label: "5×" },
+  { label: "?" },
 ];
-const QUICK_BADGES: { label: string; short: string }[] = [
-  { label: "2·4·6", short: "Evens" },
-  { label: "1·3·5", short: "Odds" },
-  { label: "3×", short: "3 alike" },
-  { label: "25", short: "All diff" },
-  { label: "40", short: "5 alike" },
-  { label: "?", short: "Choice" },
+
+const PIP_LAYOUTS: number[][] = [
+  [],
+  [4],
+  [0, 8],
+  [0, 4, 8],
+  [0, 2, 6, 8],
+  [0, 2, 4, 6, 8],
+  [0, 2, 3, 5, 6, 8],
 ];
-const CLASSIC_LOWER_BADGES: { label: string; short: string }[] = [
-  { label: "3×", short: "3 alike" },
-  { label: "4×", short: "4 alike" },
-  { label: "⌂", short: "Full house" },
-  { label: "Sm", short: "Small str" },
-  { label: "Lg", short: "Large str" },
-  { label: "5×", short: "5 alike" },
-  { label: "?", short: "Chance" },
-];
+
+function MiniDie({ n }: { n: number }) {
+  return (
+    <svg aria-hidden="true" className="hv-mini-die" viewBox="0 0 36 36">
+      {PIP_LAYOUTS[n].map((idx) => (
+        <circle
+          key={idx}
+          cx={9 + (idx % 3) * 9}
+          cy={9 + Math.floor(idx / 3) * 9}
+          r={n === 1 ? 3.8 : 2.8}
+          fill="#f6c97b"
+        />
+      ))}
+    </svg>
+  );
+}
+
 type Hand = { dice: number[]; held: boolean[]; rolls: number };
 export function Table({
   kind,
@@ -46,89 +59,52 @@ export function Table({
   play?: (s: string) => void;
   local?: boolean;
 }) {
-  const [classicMode, setClassicMode] = useState(false);
-  const [classicCards, setClassicCards] = useState<Record<number, number>[]>(
-    () => Array.from({ length: seats }, () => ({})),
-  );
-  const [classicTurn, setClassicTurn] = useState(0);
   const [dice, setDice] = useState<number[]>(hand?.dice ?? []),
     [held, setHeld] = useState<boolean[]>(hand?.held ?? Array(5).fill(false)),
     [rolls, setRolls] = useState(hand?.rolls ?? 0);
 
-  const quick = match(kind, log, seats);
-  const useClassic = kind === "dice" && local && classicMode;
-  const p = useClassic ? classicTurn % seats : quick.turn % seats;
-  const done = useClassic ? classicTurn === seats * classicRows.length : quick.done;
-  const cards = useClassic ? classicCards : quick.cards;
-  const upperTotals = useClassic
-    ? classicCards.map((c) =>
-        [0, 1, 2, 3, 4, 5].reduce((acc, idx) => acc + (c[idx] ?? 0), 0),
-      )
-    : [];
-  const totals = useClassic
-    ? classicCards.map((c, idx) => {
-        const raw = Object.values(c).reduce((a, b) => a + b, 0);
-        return raw + (upperTotals[idx] >= 63 ? 35 : 0);
-      })
-    : quick.totals;
+  const state = match(kind, log, seats);
+  const p = state.turn % seats;
+  const done = state.done;
+  const cards = state.cards;
+  const upperTotals = state.upperTotals;
+  const totals = state.totals;
 
   const best = Math.max(...totals);
   const leaders = totals.flatMap((v, i) => (v === best ? [i + 1] : []));
   const active = !done && !!play;
-  const activeRows = useClassic ? classicRows : rows;
-  const scoreRow = (d: number[]) => (useClassic ? classicPoints(d) : points(d));
-  const showModeToggle =
-    kind === "dice" && local && !log && rolls === 0 && classicTurn === 0;
 
   const commitScore = (i: number) => {
     playTap();
-    if (useClassic) {
-      const nextCards = cards.map((c, j) =>
-        j === p ? { ...c, [i]: scoreRow(dice)[i] } : c,
-      );
-      setClassicCards(nextCards);
-      setClassicTurn((t) => t + 1);
-      setDice([]);
-      setHeld(Array(5).fill(false));
-      setRolls(0);
-    } else {
-      play?.(log + i + dice.join(""));
-    }
+    play?.(log + i.toString(36) + dice.join(""));
   };
 
   const renderHvRow = (i: number) => {
-    const label = activeRows[i];
-    const isClassicUpper = useClassic && i < 6;
-    const badgeInfo = useClassic
-      ? isClassicUpper
-        ? null
-        : CLASSIC_LOWER_BADGES[i - 6]
-      : QUICK_BADGES[i];
-    const preview = active && rolls > 0 ? scoreRow(dice)[i] : 0;
+    const label = rows[i];
+    const isUpper = i < 6;
+    const badgeInfo = isUpper ? null : LOWER_BADGES[i - 6];
+    const preview = active && rolls > 0 ? classicPoints(dice)[i] : 0;
 
     return (
       <div
         key={i}
         className="hv-row"
         style={{
-          gridTemplateColumns: `var(--hv-badge-size, 44px) repeat(${seats}, minmax(0, 1fr))`,
+          gridTemplateColumns: `var(--hv-badge-size, 42px) repeat(${seats}, minmax(0, 1fr))`,
         }}
       >
         <div
-          className={`hv-badge${isClassicUpper ? " hv-badge-die" : ""}`}
+          className={`hv-badge${isUpper ? " hv-badge-die" : ""}`}
           title={label}
           aria-label={label}
         >
-          {isClassicUpper ? (
-            <Die n={i + 1} />
+          {isUpper ? (
+            <MiniDie n={i + 1} />
           ) : (
             <>
               <span className="hv-badge-glyph">{badgeInfo?.label}</span>
-              {!useClassic && badgeInfo?.short && (
+              {badgeInfo?.short && (
                 <span className="hv-badge-sub">{badgeInfo.short}</span>
-              )}
-              {useClassic && (badgeInfo?.label === "Sm" || badgeInfo?.label === "Lg") && (
-                <span className="hv-badge-sub">str</span>
               )}
             </>
           )}
@@ -198,8 +174,8 @@ export function Table({
     );
   }
 
-  const leftIndices = useClassic ? [0, 1, 2, 3, 4, 5] : [0, 1, 2];
-  const rightIndices = useClassic ? [6, 7, 8, 9, 10, 11, 12] : [3, 4, 5];
+  const leftIndices = [0, 1, 2, 3, 4, 5];
+  const rightIndices = [6, 7, 8, 9, 10, 11, 12];
   const rollsLeft = 3 - rolls;
 
   return (
@@ -224,73 +200,53 @@ export function Table({
             ))
           )}
         </div>
-        {showModeToggle && (
-          <div className="mode-preset-row hv-mode-toggle" role="group" aria-label="Scorecard variant">
-            <button
-              type="button"
-              className={!classicMode ? "active" : "alt"}
-              onClick={() => setClassicMode(false)}
-            >
-              Quick (6)
-            </button>
-            <button
-              type="button"
-              className={classicMode ? "active" : "alt"}
-              onClick={() => setClassicMode(true)}
-            >
-              Classic (13)
-            </button>
-          </div>
-        )}
       </div>
 
-      <div className={`hv-board${useClassic ? " hv-classic" : " hv-quick"}${seats > 2 ? " hv-multi" : ""}`}>
+      <div className={`hv-board${seats > 2 ? " hv-multi" : ""}`}>
         <div className="hv-col">
-          <div className="hv-col-head">{useClassic ? "Upper" : "Basics"}</div>
+          <div className="hv-col-head">Upper</div>
           <div className="hv-col-rows">
             {leftIndices.map(renderHvRow)}
-            {useClassic && (
-              <div
-                className="hv-row hv-bonus-row"
-                style={{
-                  gridTemplateColumns: `var(--hv-badge-size, 44px) repeat(${seats}, minmax(0, 1fr))`,
-                }}
-              >
-                <div className="hv-bonus-label">
-                  <small>BONUS</small>
-                  <strong>+35</strong>
-                </div>
-                {upperTotals.map((u, j) => (
-                  <span
-                    key={j}
-                    className={`hv-bonus-pill${u >= 63 ? " earned" : ""}`}
-                    aria-label={`Player ${j + 1} upper bonus ${u} of 63`}
-                  >
-                    {u >= 63 ? "+35" : (
-                      <>
-                        <strong>{u}</strong>
-                        <span>/63</span>
-                      </>
-                    )}
-                  </span>
-                ))}
+            <div
+              className="hv-row hv-bonus-row"
+              style={{
+                gridTemplateColumns: `var(--hv-badge-size, 42px) repeat(${seats}, minmax(0, 1fr))`,
+              }}
+            >
+              <div className="hv-bonus-label">
+                <small>BONUS</small>
+                <strong>+35</strong>
               </div>
-            )}
+              {upperTotals.map((u, j) => (
+                <span
+                  key={j}
+                  className={`hv-bonus-pill${u >= 63 ? " earned" : ""}`}
+                  aria-label={`Player ${j + 1} upper bonus ${u} of 63`}
+                >
+                  {u >= 63 ? "+35" : (
+                    <>
+                      <strong>{u}</strong>
+                      <span>/63</span>
+                    </>
+                  )}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
 
         <div className="hv-col">
-          <div className="hv-col-head">{useClassic ? "Lower" : "Combos"}</div>
+          <div className="hv-col-head">Lower</div>
           <div className="hv-col-rows">
             {rightIndices.map(renderHvRow)}
           </div>
         </div>
       </div>
 
-      {!useClassic && log && (
+      {!local && log && (
         <div className="last-hand hv-last-hand">
           <span>
-            P{((quick.turn - 1) % seats) + 1} · {rows[+log.at(-6)!].split(" ·")[0]}
+            P{((state.turn - 1) % seats) + 1} · {rows[parseInt(log.at(-6)!, 36)].split(" ·")[0]}
           </span>
           {log
             .slice(-5)
@@ -347,13 +303,13 @@ export function Table({
             >
               {rolls < 3 ? (
                 <>
-                  <span>ROLL</span>
+                  <span>Roll dice</span>
                   <span className="hv-roll-badge" aria-label={`${rollsLeft} rolls left`}>
                     {rollsLeft}
                   </span>
                 </>
               ) : (
-                <span>Pick a cell</span>
+                <span>Pick a category</span>
               )}
             </button>
           </div>
