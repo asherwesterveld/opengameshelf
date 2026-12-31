@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Race, Die } from "./Race";
-import { match, points } from "./engine/games";
+import { classicPoints, classicRows, match, points } from "./engine/games";
 const roll = () => Math.floor(Math.random() * 6) + 1;
 export const rows = [
   "Evens · sum",
@@ -18,6 +18,7 @@ export function Table({
   play,
   hand,
   onHand,
+  local = false,
 }: {
   seats?: number;
   kind: "race" | "dice";
@@ -25,16 +26,41 @@ export function Table({
   hand?: Hand;
   onHand?: (h: Hand) => void;
   play?: (s: string) => void;
+  local?: boolean;
 }) {
-  const { totals, cards, turn, done } = match(kind, log, seats),
-    p = turn % seats;
-
-  const best = Math.max(...totals);
-  const leaders = totals.flatMap((v, i) => (v === best ? [i + 1] : []));
+  const [classicMode, setClassicMode] = useState(false);
+  const [classicCards, setClassicCards] = useState<Record<number, number>[]>(
+    () => Array.from({ length: seats }, () => ({})),
+  );
+  const [classicTurn, setClassicTurn] = useState(0);
   const [dice, setDice] = useState<number[]>(hand?.dice ?? []),
     [held, setHeld] = useState<boolean[]>(hand?.held ?? Array(5).fill(false)),
     [rolls, setRolls] = useState(hand?.rolls ?? 0);
+
+  const quick = match(kind, log, seats);
+  const useClassic = kind === "dice" && local && classicMode;
+  const p = useClassic ? classicTurn % seats : quick.turn % seats;
+  const done = useClassic ? classicTurn === seats * classicRows.length : quick.done;
+  const cards = useClassic ? classicCards : quick.cards;
+  const upperTotals = useClassic
+    ? classicCards.map((c) =>
+        [0, 1, 2, 3, 4, 5].reduce((acc, idx) => acc + (c[idx] ?? 0), 0),
+      )
+    : [];
+  const totals = useClassic
+    ? classicCards.map((c, idx) => {
+        const raw = Object.values(c).reduce((a, b) => a + b, 0);
+        return raw + (upperTotals[idx] >= 63 ? 35 : 0);
+      })
+    : quick.totals;
+
+  const best = Math.max(...totals);
+  const leaders = totals.flatMap((v, i) => (v === best ? [i + 1] : []));
   const active = !done && !!play;
+  const activeRows = useClassic ? classicRows : rows;
+  const scoreRow = (d: number[]) => (useClassic ? classicPoints(d) : points(d));
+  const showModeToggle =
+    kind === "dice" && local && !log && rolls === 0 && classicTurn === 0;
   return (
     <>
       <div role="status" id="status">
@@ -58,10 +84,28 @@ export function Table({
         />
       ) : (
         <>
-          {log && (
+          {showModeToggle && (
+            <div className="mode-preset-row" role="group" aria-label="Scorecard variant">
+              <button
+                type="button"
+                className={!classicMode ? "active" : "alt"}
+                onClick={() => setClassicMode(false)}
+              >
+                Quick (6)
+              </button>
+              <button
+                type="button"
+                className={classicMode ? "active" : "alt"}
+                onClick={() => setClassicMode(true)}
+              >
+                Classic (13)
+              </button>
+            </div>
+          )}
+          {!useClassic && log && (
             <div className="last-hand">
               <span>
-                P{((turn - 1) % seats) + 1} ·{" "}
+                P{((quick.turn - 1) % seats) + 1} ·{" "}
                 {rows[+log.at(-6)!].split(" ·")[0]}
               </span>
               {log
@@ -144,24 +188,45 @@ export function Table({
                 P{i + 1}
               </b>
             ))}
-            {rows.map((r, i) => (
+            {activeRows.map((r, i) => (
               <button
                 key={i}
                 id={"score" + i}
                 disabled={!active || !rolls || i in cards[p]}
-                onClick={() => play?.(log + i + dice.join(""))}
+                onClick={() => {
+                  if (useClassic) {
+                    const nextCards = cards.map((c, j) =>
+                      j === p ? { ...c, [i]: scoreRow(dice)[i] } : c,
+                    );
+                    setClassicCards(nextCards);
+                    setClassicTurn((t) => t + 1);
+                    setDice([]);
+                    setHeld(Array(5).fill(false));
+                    setRolls(0);
+                  } else {
+                    play?.(log + i + dice.join(""));
+                  }
+                }}
               >
                 <span>{r}</span>
                 {cards.map((c, j) => {
                   const option = active && rolls > 0 && j === p && !(i in c);
                   return (
                     <strong key={j} className={option ? "option" : ""}>
-                      {option ? "+" + points(dice)[i] : (c[i] ?? "–")}
+                      {option ? "+" + scoreRow(dice)[i] : (c[i] ?? "–")}
                     </strong>
                   );
                 })}
               </button>
             ))}
+            {useClassic && (
+              <>
+                <b>Upper +35 (63+)</b>
+                {upperTotals.map((u, j) => (
+                  <b key={j}>{u >= 63 ? "+35" : `${u}/63`}</b>
+                ))}
+              </>
+            )}
             <b>Total</b>
             {totals.map((score, j) => (
               <b key={j} className={done && score === best ? "turn" : ""}>

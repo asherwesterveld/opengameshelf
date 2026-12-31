@@ -13,6 +13,7 @@ export const paths: Record<string, string> = {
   edges: "edge-market",
   veil: "veil-run",
   orbit: "orbit-lines",
+  salvo: "salvo-fleet",
   car: "carjam",
 };
 export function gameAt(path: string) {

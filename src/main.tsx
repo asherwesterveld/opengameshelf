@@ -1,6 +1,6 @@
 import "./shell.css";
 import "./styles/app.css";
-import "./shelf.js";
+import "./shelf";
 import {native} from './platform';
 if (
   !native &&

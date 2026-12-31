@@ -19,6 +19,7 @@ const catalog = {
   draft: ['draft', 'Tabletop', 'Solo', [1], 'rust'],
   veil: ['veil', 'Strategy', '2 players', [2], 'plum', 'Local only'],
   orbit: ['orbit', 'Puzzles', 'Solo', [1], 'teal'],
+  salvo: ['salvo', 'Strategy', '2 players', [2], 'rust', 'v2 encrypted'],
   'car-jam': ['a', 'Puzzles', 'Solo', [1], 'gold', 'Puzzle studio'],
 };
 

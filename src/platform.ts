@@ -1,12 +1,42 @@
+type CapacitorWindow = Window & {
+  Capacitor?: {
+    isNativePlatform?: () => boolean;
+    Plugins?: {
+      App?: {
+        addListener?: (
+          event: "appUrlOpen",
+          cb: (data: { url: string }) => void,
+        ) => void;
+      };
+    };
+  };
+};
+
 export const native =
   typeof window !== "undefined" &&
-  Boolean(
-    (
-      window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }
-    ).Capacitor?.isNativePlatform?.(),
-  );
+  Boolean((window as CapacitorWindow).Capacitor?.isNativePlatform?.());
+
 export function shareBase(isNative = native, href = location.href) {
   if (!isNative) return href.split("#")[0];
   const path = new URL(href).pathname;
   return "https://opengameshelf.org" + (path === "/index.html" ? "/" : path);
+}
+
+export function initNativeLinks(onUrl: (url: URL) => void): void {
+  if (!native || typeof window === "undefined") return;
+  try {
+    const appPlugin = (window as CapacitorWindow).Capacitor?.Plugins?.App;
+    appPlugin?.addListener?.("appUrlOpen", ({ url }) => {
+      try {
+        const parsed = new URL(url);
+        if (parsed.hostname === "opengameshelf.org") {
+          onUrl(parsed);
+        }
+      } catch {
+        // ignore malformed incoming URLs
+      }
+    });
+  } catch {
+    // ignore if App plugin is not registered
+  }
 }
