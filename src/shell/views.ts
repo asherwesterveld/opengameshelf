@@ -38,7 +38,7 @@ export type GameDef = {
   desc: string;
   printable?: boolean;
   aliases?: string;
-  launchModes: ("solo" | "local" | "mail" | "live")[];
+  launchModes: ("solo" | "local" | "mail" | "live" | "ble")[];
 };
 
 // Balanced 8-palette assignment (2 games per palette):
@@ -404,7 +404,7 @@ export type ShellCallbacks = {
   switchTab: (tab: TabId) => void;
   launchGame: (
     gameId: string,
-    mode: "solo" | "local" | "mail" | "live",
+    mode: "solo" | "local" | "mail" | "live" | "ble",
     seats?: number,
   ) => void;
   resumeGame: (gameId: string, data: Record<string, unknown>) => void;
@@ -444,7 +444,7 @@ export function openJoinSheet(cb: ShellCallbacks) {
   $("joinOpenBtn").onclick = () => {
     const raw = $<HTMLInputElement>("joinLinkInput").value.trim();
     const fragment = raw.split("#").pop() || "";
-    if (!/^(?:[dgt]1\.|e2\.|join[._])[A-Za-z0-9._-]+$/.test(fragment)) {
+    if (!/^(?:[dgt]1\.|e2\.|join[._]|live=)[A-Za-z0-9._-]+$/.test(fragment)) {
       showToast("Paste a complete game link first");
       return;
     }
@@ -465,13 +465,18 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
     solo: "Play solo",
     local: "Pass & play",
     mail: "By message",
-    live: "Live nearby",
+    live: "Live",
+    ble: "Bluetooth",
   };
+  const baseModes: ("solo" | "local" | "mail" | "live" | "ble")[] =
+    native && g.launchModes.includes("live")
+      ? [...g.launchModes, "ble"]
+      : [...g.launchModes];
   const orderedModes =
-    (prefs.mode === "mail" || prefs.mode === "live") &&
-    g.launchModes.includes(prefs.mode)
-      ? [prefs.mode, ...g.launchModes.filter((m) => m !== prefs.mode)]
-      : g.launchModes;
+    (prefs.mode === "mail" || prefs.mode === "live" || prefs.mode === "ble") &&
+    baseModes.includes(prefs.mode)
+      ? [prefs.mode, ...baseModes.filter((m) => m !== prefs.mode)]
+      : baseModes;
   const modesHtml = orderedModes
     .map((m, idx) => {
       return `<button type="button" class="launch-mode-btn${idx === 0 ? "" : " secondary"}" data-launch-mode="${m}"><span>${modeLabel[m]}</span><span aria-hidden="true">›</span></button>`;
@@ -497,7 +502,7 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
 
   for (const btn of sheet.querySelectorAll<HTMLButtonElement>("[data-launch-mode]")) {
     btn.onclick = () => {
-      const m = btn.dataset.launchMode as "solo" | "local" | "mail" | "live";
+      const m = btn.dataset.launchMode as "solo" | "local" | "mail" | "live" | "ble";
       const seats = hasSeats
         ? Number($<HTMLSelectElement>("launchSeats").value)
         : g.seats[0];
@@ -767,7 +772,18 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
       <span class="daily-right">${streakCount} streak ›</span>
     </button>
     <div class="mode-pills-row" role="group" aria-label="Play type">
-      ${Object.entries(modes)
+      ${Object.entries(
+        native
+          ? {
+              all: modes.all,
+              solo: modes.solo,
+              local: modes.local,
+              ble: "Bluetooth",
+              live: modes.live,
+              mail: modes.mail,
+            }
+          : modes,
+      )
         .map(
           ([id, label]) =>
             `<button type="button" class="mode-pill" data-mode="${id}" aria-pressed="${prefs.mode === id}">${label}</button>`,

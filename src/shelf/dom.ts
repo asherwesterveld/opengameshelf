@@ -1,4 +1,5 @@
 import type { Root } from "react-dom/client";
+import type { LiveTransport } from "../transport/types";
 import { shareBase } from "../platform";
 import { canShare, shareTurn } from "../share";
 import { journal } from "../resume";
@@ -14,6 +15,7 @@ export const view = $("view");
 export let root: Root | null = null;
 export let pc: RTCPeerConnection | null = null;
 export let channel: RTCDataChannel | null = null;
+export let transport: LiveTransport | null = null;
 export let epoch = 0;
 
 export function setRoot(next: Root | null) {
@@ -26,6 +28,10 @@ export function setPeer(next: RTCPeerConnection | null) {
 
 export function setChannel(next: RTCDataChannel | null) {
   channel = next;
+}
+
+export function setTransport(next: LiveTransport | null) {
+  transport = next;
 }
 
 export function bumpEpoch(): number {
@@ -58,6 +64,11 @@ export function clear() {
   if (pc) {
     pc.ondatachannel = pc.onconnectionstatechange = null;
     pc.close();
+  }
+  if (transport) {
+    const active = transport;
+    transport = null;
+    void active.leave();
   }
   pc = channel = null;
 }

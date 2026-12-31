@@ -16,6 +16,10 @@ export const native =
   typeof window !== "undefined" &&
   Boolean((window as CapacitorWindow).Capacitor?.isNativePlatform?.());
 
+export function isNativePlatform(): boolean {
+  return native;
+}
+
 if (native && typeof document !== "undefined") {
   document.documentElement.classList.add("is-native");
 }

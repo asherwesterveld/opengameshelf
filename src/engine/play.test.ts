@@ -12,8 +12,10 @@ it("replays only legal moves until a terminal state", () => {
   expect(() => play("edges", "0".repeat(33))).toThrow();
 });
 it("combines player counts with transport restrictions", () => {
-  expect(available("race", "live", 3)).toBe(false);
+  expect(available("race", "live", 3)).toBe(true);
   expect(available("race", "mail", 3)).toBe(true);
+  expect(available("race", "ble", 3, false)).toBe(false);
+  expect(available("race", "ble", 3, true)).toBe(true);
   expect(available("veil", "mail", 2)).toBe(false);
   expect(available("duel", "mail", 2, true)).toBe(false);
   expect(available("solo", "solo", 1)).toBe(true);
