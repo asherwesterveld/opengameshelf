@@ -107,6 +107,53 @@ export function points(d: number[]) {
     sum(d),
   ];
 }
+export const classicRows = [
+  "Ones · sum",
+  "Twos · sum",
+  "Threes · sum",
+  "Fours · sum",
+  "Fives · sum",
+  "Sixes · sum",
+  "Three alike · sum",
+  "Four alike · sum",
+  "Full house · 25",
+  "Small straight · 30",
+  "Large straight · 40",
+  "Five alike · 50",
+  "Chance · sum",
+];
+
+export function classicPoints(d: number[]): number[] {
+  if (d.length !== 5 || d.some((x) => !Number.isInteger(x) || x < 1 || x > 6))
+    throw Error();
+  const sum = d.reduce((a, b) => a + b, 0);
+  const counts = [0, 0, 0, 0, 0, 0];
+  for (const v of d) counts[v - 1]++;
+  const freq = Object.values(counts).filter(Boolean).sort((a, b) => b - a);
+  const uniq = Array.from(new Set(d)).sort((a, b) => a - b);
+  let run = 1;
+  let bestRun = 1;
+  for (let i = 1; i < uniq.length; i++) {
+    run = uniq[i] === uniq[i - 1] + 1 ? run + 1 : 1;
+    if (run > bestRun) bestRun = run;
+  }
+  return [
+    counts[0] * 1,
+    counts[1] * 2,
+    counts[2] * 3,
+    counts[3] * 4,
+    counts[4] * 5,
+    counts[5] * 6,
+    freq[0] >= 3 ? sum : 0,
+    freq[0] >= 4 ? sum : 0,
+    freq[0] === 3 && freq[1] === 2 ? 25 : 0,
+    bestRun >= 4 ? 30 : 0,
+    bestRun === 5 ? 40 : 0,
+    freq[0] === 5 ? 50 : 0,
+    sum,
+  ];
+}
+
 export function match(kind: "race" | "dice", log: string, seats = 2) {
   if (!Number.isInteger(seats) || seats < 2 || seats > 4)
     throw Error("Invalid player count");

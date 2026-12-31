@@ -762,3 +762,84 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+/* Preset mode toggle row (High Five Quick/Classic, Pebble Banks presets) */
+.mode-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.mode-preset-row button {
+  padding: 7px 12px;
+  font-size: 13px;
+  min-height: 36px;
+}
+.mode-preset-row button.active {
+  background: #f4c462;
+  color: #20221f;
+}
+
+/* Salvo Fleet */
+.salvo-grid {
+  display: grid;
+  gap: 5px;
+  max-width: 340px;
+  margin: 10px 0;
+}
+.salvo-cell {
+  aspect-ratio: 1;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid #45493f;
+  background: #222624;
+  color: #c3bda9;
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+.salvo-cell.ship {
+  background: #314239;
+  border-color: #7ea38a;
+  color: #b7c47c;
+}
+.salvo-cell.aim {
+  background: #3d311f;
+  border-color: #f4c462;
+  color: #f4c462;
+}
+.salvo-cell.hit {
+  background: #4d2622;
+  border-color: #d96959;
+  color: #ffb5a1;
+}
+.salvo-cell.miss {
+  background: #1c201e;
+  color: #6b7268;
+}
+.salvo-banner {
+  padding: 10px 12px;
+  margin: 8px 0;
+  border-radius: 10px;
+  border: 1px solid #c29340;
+  background: #39311f;
+  color: #ffe2a1;
+  font-size: 14px;
+}
+.salvo-backup {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.salvo-backup input,
+.salvo-backup textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid #595e52;
+  background: #202320;
+  color: #f4e8ca;
+  font: inherit;
+}

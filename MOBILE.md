@@ -52,3 +52,10 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App \
 Start the installed app in airplane mode and open the shelf and a local game. Test persistence by quitting and reopening; test camera permissions with QR scanning on a physical device, and verify share/import and live play separately where networking is needed. This wrapper does not register universal links or Android App Links. A URL with the WebView's local origin is not a shareable public app URL. Device permissions, shared links, printing, and WebRTC should not be treated as verified by the asset check.
 
 The native projects have been synced and checked on Linux. This host did not have a user-authorized Android SDK/JDK available or Xcode, so neither an APK nor an iOS binary was produced here.
+
+## Deep links (Universal Links & Android App Links)
+
+`src/platform.ts` already includes `initNativeLinks()` to handle incoming `https://opengameshelf.org/...#...` links inside Capacitor when the `@capacitor/app` plugin is present. To enable OS-level deep linking for release builds:
+
+1. **iOS Universal Links**: Publish `public/.well-known/apple-app-site-association` (with `Content-Type: application/json`) referencing your `<TEAM_ID>.org.opengameshelf.app` and enable Associated Domains (`applinks:opengameshelf.org`) in Xcode.
+2. **Android App Links**: Publish `public/.well-known/assetlinks.json` referencing package `org.opengameshelf.app` and your release signing key's SHA-256 fingerprint, then add `android:autoVerify="true"` intent filters for `https://opengameshelf.org` in `android/app/src/main/AndroidManifest.xml`.

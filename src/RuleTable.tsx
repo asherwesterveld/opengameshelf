@@ -1,30 +1,68 @@
 import { useState } from "react";
 import { play as replay, rules } from "./engine/play";
+
+const PEBBLE_PRESETS: { label: string; banks: number[] }[] = [
+  { label: "Classic 1-2-3", banks: [1, 2, 3] },
+  { label: "Strategy 1-3-5", banks: [1, 3, 5] },
+  { label: "Deep 2-4-5", banks: [2, 4, 5] },
+];
+
 export function RuleTable({
   kind,
   log,
   play,
+  local = false,
 }: {
   kind: string;
   log: string;
   play?: (log: string) => void;
+  local?: boolean;
 }) {
+  const [presetIdx, setPresetIdx] = useState(0);
+  const [customBanks, setCustomBanks] = useState<number[]>(PEBBLE_PRESETS[0].banks);
+  const [customTurn, setCustomTurn] = useState(0);
+  const [hoverSpec, setHoverSpec] = useState<{ bank: number; take: number } | null>(null);
+
+  const isCustomPebbles = rules[kind].bank && local && presetIdx > 0;
   const result = replay(kind, log);
   if (!("board" in result)) throw Error();
-  const { board, totals, turn, winner, done, options } = result;
+
+  const board = isCustomPebbles ? customBanks : result.board;
+  const totals = result.totals;
+  const turn = isCustomPebbles ? customTurn : result.turn;
+  const done = isCustomPebbles ? customBanks.every((n) => n === 0) : result.done;
+  const winner = isCustomPebbles
+    ? done
+      ? ((customTurn - 1) % 2) + 1
+      : 0
+    : result.winner;
   const activePlayer = turn % 2;
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const preview = (() => {
-    if (!rules[kind].bank || hoverIdx === null) return null;
-    const text = options[hoverIdx];
-    const m = /Bank (\d+) · take (\d+)/i.exec(text || "");
-    if (!m) return null;
-    return { bank: Number(m[1]) - 1, take: Number(m[2]) };
-  })();
+
+  const showPresets = rules[kind].bank && local && !log && customTurn === 0;
+
   return (
     <>
       {rules[kind].bank ? (
         <>
+          {showPresets && (
+            <div className="mode-preset-row" role="group" aria-label="Pebble bank preset">
+              {PEBBLE_PRESETS.map((p, idx) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  className={presetIdx === idx ? "active" : "alt"}
+                  onClick={() => {
+                    setPresetIdx(idx);
+                    setCustomBanks([...p.banks]);
+                    setCustomTurn(0);
+                    setHoverSpec(null);
+                  }}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="players rule-players">
             <span
               className={!done && activePlayer === 0 ? "active" : ""}
@@ -48,7 +86,7 @@ export function RuleTable({
                     <i
                       key={j}
                       className={
-                        preview && preview.bank === i && j < preview.take
+                        hoverSpec && hoverSpec.bank === i && j < hoverSpec.take
                           ? "take-preview"
                           : ""
                       }
@@ -84,7 +122,7 @@ export function RuleTable({
                   key={i}
                   id={choice < 0 ? undefined : "move" + choice}
                   disabled={!play || choice < 0}
-                  aria-label={choice < 0 ? `Card ${n}` : options[choice]}
+                  aria-label={choice < 0 ? `Card ${n}` : result.options[choice]}
                   onClick={() => play?.(log + choice)}
                 >
                   <span>{n}</span>
@@ -118,30 +156,76 @@ export function RuleTable({
           ? winner
             ? `Player ${winner} wins`
             : "Draw"
-          : `Player ${1 + (turn % 2)} to move`}
+          : `Player ${1 + activePlayer} to move`}
       </p>
       {rules[kind].bank ? (
-        <div className="stone-actions">
-          {options.map(
-            (text, i) =>
-              text && (
+        isCustomPebbles ? (
+          done ? (
+            <button
+              type="button"
+              onClick={() => {
+                setCustomBanks([...PEBBLE_PRESETS[presetIdx].banks]);
+                setCustomTurn(0);
+              }}
+            >
+              Play again
+            </button>
+          ) : (
+            <div className="stone-actions">
+              {board.map((size, bankIdx) =>
+                Array.from({ length: size }, (_, k) => {
+                  const take = k + 1;
+                  return (
+                    <button
+                      key={`${bankIdx}-${take}`}
+                      style={{ gridColumn: bankIdx + 1 }}
+                      aria-label={`Bank ${bankIdx + 1} · take ${take}`}
+                      onMouseEnter={() => setHoverSpec({ bank: bankIdx, take })}
+                      onMouseLeave={() => setHoverSpec(null)}
+                      onFocus={() => setHoverSpec({ bank: bankIdx, take })}
+                      onBlur={() => setHoverSpec(null)}
+                      onClick={() => {
+                        const next = [...customBanks];
+                        next[bankIdx] -= take;
+                        setCustomBanks(next);
+                        setCustomTurn((t) => t + 1);
+                        setHoverSpec(null);
+                      }}
+                    >
+                      take {take}
+                    </button>
+                  );
+                }),
+              )}
+            </div>
+          )
+        ) : (
+          <div className="stone-actions">
+            {result.options.map((text, i) => {
+              if (!text) return null;
+              const m = /Bank (\d+) · take (\d+)/i.exec(text);
+              const spec = m
+                ? { bank: Number(m[1]) - 1, take: Number(m[2]) }
+                : null;
+              return (
                 <button
                   key={i}
                   style={{ gridColumn: i === 0 ? 1 : i < 3 ? 2 : 3 }}
                   aria-label={text}
                   id={"move" + i}
                   disabled={!play}
-                  onMouseEnter={() => setHoverIdx(i)}
-                  onMouseLeave={() => setHoverIdx(null)}
-                  onFocus={() => setHoverIdx(i)}
-                  onBlur={() => setHoverIdx(null)}
+                  onMouseEnter={() => setHoverSpec(spec)}
+                  onMouseLeave={() => setHoverSpec(null)}
+                  onFocus={() => setHoverSpec(spec)}
+                  onBlur={() => setHoverSpec(null)}
                   onClick={() => play?.(log + i)}
                 >
                   {text.split(" · ")[1]}
                 </button>
-              ),
-          )}
-        </div>
+              );
+            })}
+          </div>
+        )
       ) : !done && play ? (
         <p>Tap either gold-edged card to claim its points.</p>
       ) : null}

@@ -73,3 +73,14 @@ test("each seat uses every dice category once", () => {
     assert.throws(() => games.match("dice", log + "011111", seats));
   }
 });
+test("classic 13-category dice scoring", () => {
+  assert.deepEqual(games.classicPoints([1, 2, 3, 4, 5]), [
+    1, 2, 3, 4, 5, 0, 0, 0, 0, 30, 40, 0, 15,
+  ]);
+  assert.deepEqual(games.classicPoints([3, 3, 3, 5, 5]), [
+    0, 0, 9, 0, 10, 0, 19, 0, 25, 0, 0, 0, 19,
+  ]);
+  assert.deepEqual(games.classicPoints([6, 6, 6, 6, 6]), [
+    0, 0, 0, 0, 0, 30, 30, 30, 0, 0, 0, 50, 30,
+  ]);
+});

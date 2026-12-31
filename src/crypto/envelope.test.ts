@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  advanceEnvelope,
+  createMatch,
+  detectInAppBrowser,
+  exportMatchBackup,
+  importMatchBackup,
+  openEnvelope,
+} from "./envelope";
+import { combineRoll, commitRoll, verifyRoll } from "./fairRng";
+
+function makeStorage() {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
+    clear: () => data.clear(),
+  };
+}
+
+describe("v2 encrypted envelope", () => {
+  let storeA: ReturnType<typeof makeStorage>;
+  let storeB: ReturnType<typeof makeStorage>;
+
+  beforeEach(() => {
+    storeA = makeStorage();
+    storeB = makeStorage();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("completes Turn 0 -> 1 -> 2 -> 3 with vault isolation", async () => {
+    vi.stubGlobal("localStorage", storeA);
+    const created = await createMatch(
+      "salvo",
+      { phase: "join", shotsA: [] as number[] },
+      { ships: [0, 1, 2] },
+    );
+    expect(created.fragment.startsWith("e2.")).toBe(true);
+
+    // Player B opens Turn 0 and joins
+    vi.stubGlobal("localStorage", storeB);
+    const opened0 = await openEnvelope<{ phase: string }, { ships: number[] }>(
+      created.fragment,
+    );
+    expect(opened0.isJoin).toBe(true);
+    expect(opened0.seat).toBe(1);
+    expect(opened0.privateState).toBeNull();
+
+    // Player B sends Turn 1
+    const turn1 = await advanceEnvelope(
+      opened0.gameId,
+      { phase: "play", volley: [0, 3] },
+      { ships: [10, 11, 12] },
+    );
+
+    // Player A opens Turn 1: sees public volley and own private ships only
+    vi.stubGlobal("localStorage", storeA);
+    const opened1 = await openEnvelope<
+      { phase: string; volley: number[] },
+      { ships: number[] }
+    >(turn1.fragment);
+    expect(opened1.turn).toBe(1);
+    expect(opened1.seat).toBe(0);
+    expect(opened1.publicState.volley).toEqual([0, 3]);
+    expect(opened1.privateState).toEqual({ ships: [0, 1, 2] });
+
+    // Player A replies on Turn 2
+    const turn2 = await advanceEnvelope(
+      opened1.gameId,
+      { phase: "play", volley: [10] },
+      { ships: [0, 1, 2] },
+    );
+
+    // Player B opens Turn 2: sees own private ships
+    vi.stubGlobal("localStorage", storeB);
+    const opened2 = await openEnvelope<
+      { phase: string; volley: number[] },
+      { ships: number[] }
+    >(turn2.fragment);
+    expect(opened2.turn).toBe(2);
+    expect(opened2.privateState).toEqual({ ships: [10, 11, 12] });
+
+    // Replaying Turn 2 must be rejected
+    await expect(openEnvelope(turn2.fragment)).rejects.toThrow();
+
+    // Player B replies on Turn 3
+    const turn3 = await advanceEnvelope(
+      opened2.gameId,
+      { phase: "play", volley: [1] },
+      { ships: [10, 11, 12] },
+    );
+    vi.stubGlobal("localStorage", storeA);
+    const opened3 = await openEnvelope(turn3.fragment);
+    expect(opened3.turn).toBe(3);
+  });
+
+  it("rejects tampered envelopes and supports passphrase backup/restore", async () => {
+    vi.stubGlobal("localStorage", storeA);
+    const created = await createMatch("salvo", { ok: true }, { ships: [4, 5] });
+    const bad =
+      created.fragment.slice(0, -2) +
+      (created.fragment.endsWith("A") ? "BB" : "AA");
+    vi.stubGlobal("localStorage", storeB);
+    await expect(openEnvelope(bad)).rejects.toThrow();
+
+    vi.stubGlobal("localStorage", storeA);
+    const backup = await exportMatchBackup(created.gameId, "ocean-lamp-42");
+    await expect(importMatchBackup(backup, "wrong")).rejects.toThrow();
+
+    const storeC = makeStorage();
+    vi.stubGlobal("localStorage", storeC);
+    const restoredId = await importMatchBackup(backup, "ocean-lamp-42");
+    expect(restoredId).toBe(created.gameId);
+  });
+
+  it("detects common in-app browsers", () => {
+    expect(detectInAppBrowser("Mozilla/5.0 WhatsApp/2.24")).toBe(true);
+    expect(detectInAppBrowser("Mozilla/5.0 Safari/605.1.15")).toBe(false);
+  });
+});
+
+describe("fairRng", () => {
+  it("commits, verifies, and deterministically combines rolls", async () => {
+    const a = await commitRoll();
+    const b = await commitRoll();
+    expect(await verifyRoll(a.seed, a.commit)).toBe(true);
+    expect(await verifyRoll(b.seed, a.commit)).toBe(false);
+    const r1 = await combineRoll(a.seed, b.seed, 6);
+    const r2 = await combineRoll(a.seed, b.seed, 6);
+    expect(r1).toBe(r2);
+    expect(r1).toBeGreaterThanOrEqual(1);
+    expect(r1).toBeLessThanOrEqual(6);
+  });
+});
