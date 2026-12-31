@@ -263,6 +263,19 @@ function sameJwk(a: JsonWebKey, b: JsonWebKey): boolean {
   return a.kty === b.kty && a.crv === b.crv && a.x === b.x && a.y === b.y;
 }
 
+export function peekEnvelopeMeta(fragment: string): {
+  gameId: string;
+  game: string;
+  turn: number;
+} {
+  const env = decodeEnvelope(fragment);
+  return {
+    gameId: env.meta.gameId,
+    game: env.meta.game,
+    turn: env.meta.turn,
+  };
+}
+
 export async function createMatch<Pub, Priv>(
   game: string,
   initialPublic: Pub,

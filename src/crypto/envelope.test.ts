@@ -6,6 +6,7 @@ import {
   exportMatchBackup,
   importMatchBackup,
   openEnvelope,
+  peekEnvelopeMeta,
 } from "./envelope";
 import { combineRoll, commitRoll, verifyRoll } from "./fairRng";
 
@@ -121,6 +122,19 @@ describe("v2 encrypted envelope", () => {
   it("detects common in-app browsers", () => {
     expect(detectInAppBrowser("Mozilla/5.0 WhatsApp/2.24")).toBe(true);
     expect(detectInAppBrowser("Mozilla/5.0 Safari/605.1.15")).toBe(false);
+  });
+
+  it("peeks envelope metadata without mutating storage", async () => {
+    vi.stubGlobal("localStorage", storeA);
+    for (const game of ["triplet", "duel", "race", "pebbles", "salvo"]) {
+      const created = await createMatch(game, { log: "" }, {});
+      const meta = peekEnvelopeMeta(created.fragment);
+      expect(meta.game).toBe(game);
+      expect(meta.turn).toBe(0);
+      expect(meta.gameId).toBe(created.gameId);
+    }
+    expect(() => peekEnvelopeMeta("t1.invalid")).toThrow();
+    expect(() => peekEnvelopeMeta("e2.not-valid")).toThrow();
   });
 });
 
