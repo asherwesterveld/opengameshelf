@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.opengameshelf.app",
+      "sha256_cert_fingerprints": [
+        "9B:38:A6:6E:5F:BF:6B:AC:A9:29:1B:3B:EF:19:90:08:73:77:5E:0A:86:4C:40:DA:E5:17:91:20:6A:1F:C6:42"
+      ]
+    }
+  }
+]

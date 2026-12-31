@@ -20,6 +20,7 @@ import {
 } from "../crypto/envelope";
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
+import { PrivacyVeil } from "../components/PrivacyVeil";
 
 type Props = {
   mode: "local" | "mail";
@@ -409,24 +410,19 @@ export default function Salvo({ mode, fragment, onDone }: Props) {
           </div>
         </>
       ) : !isMail && !localReady ? (
-        <div className="duel-curtain">
-          <span aria-hidden="true" className="duel-seal">
-            ◇
-          </span>
-          <p role="status">
-            Pass to Player {localTurn + 1}. Other player, look away.
-          </p>
-          {pub.lastVolley.length > 0 && (
-            <p>
-              Last salvo: {pub.lastVolley.map(coords).join(", ")} ·{" "}
-              {hitsLastTurn} hit{hitsLastTurn === 1 ? "" : "s"}
-              {sunkLastTurn ? ` · ${sunkLastTurn} sunk!` : ""}
-            </p>
-          )}
-          <button type="button" onClick={() => setLocalReady(true)}>
-            I’m Player {localTurn + 1} · ready
-          </button>
-        </div>
+        <PrivacyVeil
+          playerNumber={localTurn + 1}
+          detail={
+            pub.lastVolley.length > 0 ? (
+              <p>
+                Last salvo: {pub.lastVolley.map(coords).join(", ")} ·{" "}
+                {hitsLastTurn} hit{hitsLastTurn === 1 ? "" : "s"}
+                {sunkLastTurn ? ` · ${sunkLastTurn} sunk!` : ""}
+              </p>
+            ) : undefined
+          }
+          onReady={() => setLocalReady(true)}
+        />
       ) : out ? (
         <div className="duel-share-box">
           <label htmlFor="out">Send this v2 turn link to your friend</label>

@@ -5,6 +5,7 @@ import { RuleTable } from "../RuleTable";
 import { play as match, rules } from "../engine/play";
 import { isNativePlatform, shareBase } from "../platform";
 import { canShare, shareTurn } from "../share";
+import { renderQrSvg } from "../shell/qr";
 import {
   formatLiveFragment,
   generateRoomCredentials,
@@ -129,8 +130,14 @@ export function liveRoom(
   if (isHost) {
     const hasShare = canShare();
     show(
-      `<div class="play"><div class="live-lobby"><small>Live · Peer-to-peer</small><h3>${title}</h3><p id="liveStatusText" class="live-status-text">Waiting for friend…</p><div id="liveCount" class="live-count">1 / ${maxSeats} joined</div><div class="live-actions">${hasShare ? '<button type="button" id="liveShareBtn">Share Invite Link</button><button type="button" id="liveCopyBtn" class="alt">Copy Link</button>' : '<button type="button" id="liveCopyBtn">Copy Link</button>'}${multi ? '<button type="button" id="liveStartBtn" class="alt" hidden>Start Game</button>' : ""}<button type="button" id="liveCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Direct peer-to-peer. Your IP address is visible to the other player.</p></div></div>`,
+      `<div class="play"><div class="live-lobby"><small>Live · Peer-to-peer</small><h3>${title}</h3><p id="liveStatusText" class="live-status-text">Waiting for friend…</p><div id="liveCount" class="live-count">1 / ${maxSeats} joined</div><div id="liveQrBox" class="live-qr-box" aria-label="Invite QR code"></div><div class="live-actions">${hasShare ? '<button type="button" id="liveShareBtn">Share Invite Link</button><button type="button" id="liveCopyBtn" class="alt">Copy Link</button>' : '<button type="button" id="liveCopyBtn">Copy Link</button>'}${multi ? '<button type="button" id="liveStartBtn" class="alt" hidden>Start Game</button>' : ""}<button type="button" id="liveCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Direct peer-to-peer. Your IP address is visible to the other player.</p></div></div>`,
     );
+    void renderQrSvg(inviteUrl)
+      .then((svg) => {
+        const box = document.getElementById("liveQrBox");
+        if (box && epoch === token) box.innerHTML = svg;
+      })
+      .catch(() => {});
     const shareBtn = document.getElementById("liveShareBtn");
     if (shareBtn) {
       shareBtn.onclick = () => {
