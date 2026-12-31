@@ -266,6 +266,8 @@ export const App: React.FC = () => {
   const [initialUrlCard] = useState<PuzzleCard | null>(loadInitialCardFromUrl);
   const [initialPrint] = useState(readInitialPrintParams);
   const [appMode, setAppMode] = useState<AppMode>(getModeFromUrl);
+  const [showOptionsSheet, setShowOptionsSheet] = useState(false);
+  const [showMoveRange, setShowMoveRange] = useState(false);
 
   // Shared generator settings (matched to URL card, print params, or default Intermediate 11–18)
   const [moveMode, setMoveMode] = useState<MoveMode>(() =>
@@ -849,17 +851,27 @@ export const App: React.FC = () => {
           <span>Shelf</span>
         </a>
         <span className="cj-strip-title">Car Jam</span>
-        <button
-          type="button"
-          className="cj-help-btn"
-          onClick={() => setShowAbout(true)}
-          aria-label="About Car Jam"
-        >
-          ?
-        </button>
+        <div className="cj-strip-actions">
+          <button
+            type="button"
+            className="cj-help-btn"
+            onClick={() => setShowAbout(true)}
+            aria-label="About Car Jam"
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="cj-help-btn"
+            onClick={() => setShowOptionsSheet(true)}
+            aria-label="Game options"
+          >
+            ⋯
+          </button>
+        </div>
       </header>
       <div className="carjam-workspace no-print">
-        <aside className="workspace-rail" aria-label="Car Jam tools">
+        <aside className={`workspace-rail${showMoveRange ? ' show-range' : ''}`} aria-label="Car Jam tools">
           <header className="top-nav no-print">
             <div className="top-nav-left">
               <button
@@ -1140,6 +1152,81 @@ export const App: React.FC = () => {
         <OfflinePack />
       </div>
 
+      {showOptionsSheet && (
+        <div
+          className="cj-sheet-backdrop no-print"
+          role="presentation"
+          onClick={() => setShowOptionsSheet(false)}
+        >
+          <div
+            className="cj-bottom-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Car Jam options"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="cj-sheet-handle" />
+            <div className="cj-sheet-head">
+              <h2>Car Jam</h2>
+              <button
+                type="button"
+                className="cj-sheet-close"
+                aria-label="Close options"
+                onClick={() => setShowOptionsSheet(false)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="cj-sheet-actions">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOptionsSheet(false);
+                  setShowProgress(true);
+                }}
+              >
+                <span>Progress &amp; Stats</span>
+                <small>
+                  {liveProgressTotals.solved.toLocaleString()} solved · ★
+                  {liveProgressTotals.optimal.toLocaleString()}
+                </small>
+              </button>
+              {appMode === 'single' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoveRange((v) => !v);
+                    setShowOptionsSheet(false);
+                  }}
+                >
+                  <span>{showMoveRange ? 'Hide move range' : 'Show move range'}</span>
+                  <small>{moveMode === 'exact' ? `${exactMoves}` : `${minMoves}–${maxMoves}`}</small>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOptionsSheet(false);
+                  switchAppMode(appMode === 'single' ? 'bulk' : 'single');
+                }}
+              >
+                <span>{appMode === 'single' ? 'Print Studio (Bulk & Print)' : 'Back to Single Play'}</span>
+                <span aria-hidden="true">⎙</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOptionsSheet(false);
+                  setShowAbout(true);
+                }}
+              >
+                <span>About &amp; Credits</span>
+                <span aria-hidden="true">?</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <footer className="ogs-shell-footer no-print">
         Games run in your browser.<span>opengameshelf.org</span>
       </footer>

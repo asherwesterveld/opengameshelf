@@ -2,31 +2,30 @@
 
 :root {
   color-scheme: dark;
-  --bg: var(--shelf-bg, #191c1b);
-  --surface: var(--shelf-panel, #282c28);
-  --text: var(--shelf-text, #f4e8ca);
-  --muted: var(--shelf-muted, #c3bda9);
-  --border: var(--shelf-line, #45493f);
-  --primary: var(--shelf-gold, #f4c462);
-  --positive: var(--shelf-green, #b7c47c);
-  --surface-subtle: #222622;
-  --surface-muted: #34392f;
-  --surface-hover: #464c3c;
-  --border-strong: #747664;
+  --bg: #191c1b;
+  --surface: #232725;
+  --text: #f3efe6;
+  --muted: #a5aba7;
+  --border: rgba(255, 255, 255, 0.09);
+  --primary: #f2c45a;
+  --positive: #8fa86b;
+  --surface-subtle: #1e2220;
+  --surface-muted: #2c312e;
+  --surface-hover: #363c38;
+  --border-strong: rgba(255, 255, 255, 0.18);
   --primary-hover: #ffdc89;
-  --ink: #221c13;
+  --ink: #191c1b;
   --warning: #ffb5a1;
   --hint-bg: #39311f;
   --hint-border: #7c6232;
   --hint-text: #ffe2a1;
-  --display-face: Georgia, 'Times New Roman', serif;
-  --radius: 12px;
+  --display-face: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --radius: 16px;
 }
 
 body {
   margin: 0;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: 0;
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -88,8 +87,13 @@ input, progress { accent-color: var(--primary); }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cj-help-btn {
+.cj-strip-actions {
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.cj-help-btn {
   width: 44px;
   height: 44px;
   padding: 0;
@@ -102,6 +106,78 @@ input, progress { accent-color: var(--primary); }
   cursor: pointer;
 }
 
+/* Car Jam Options Bottom Sheet (matches Open Game Shelf) */
+.cj-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(0, 0, 0, 0.64);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.cj-bottom-sheet {
+  width: 100%;
+  max-width: 520px;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--surface-muted);
+  border-top: 1px solid var(--border);
+}
+.cj-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 auto 14px;
+}
+.cj-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.cj-sheet-head h2 {
+  margin: 0;
+  font: 600 22px/1.2 var(--display-face);
+  color: var(--text);
+}
+.cj-sheet-close {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.cj-sheet-actions {
+  display: grid;
+  gap: 8px;
+}
+.cj-sheet-actions button {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+.cj-sheet-actions button small {
+  color: var(--muted);
+  font: 500 12.5px system-ui, sans-serif;
+}
+
 /* Workbench: a library rail above the board on phones, beside it on wide screens. */
 .carjam-workspace {
   width: min(92%, 860px);
@@ -109,8 +185,37 @@ input, progress { accent-color: var(--primary); }
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 12px;
-  padding: 12px 0 12px;
+  gap: 10px;
+  padding: 4px 0 calc(24px + env(safe-area-inset-bottom));
+}
+
+@media (max-width: 899px) {
+  .mode-single .top-nav {
+    display: none;
+  }
+  .mode-single .workspace-rail {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .mode-single .single-controls-card {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .mode-single .workspace-rail:not(.show-range) .single-move-row {
+    display: none;
+  }
+  .mode-single .workspace-rail.show-range .single-move-row {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .mode-single .ogs-shell-footer {
+    display: none;
+  }
 }
 .workspace-rail {
   min-width: 0;

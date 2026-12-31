@@ -142,15 +142,15 @@ export const BoardSvg: React.FC<BoardSvgProps> = ({
       role="img"
       aria-label="Rush Hour 6 by 6 puzzle board"
     >
-      {/* Outer ThinkFun gray plastic frame (inset 1px so stroke never clips viewBox corners) */}
+      {/* Outer warm charcoal tabletop frame */}
       <rect
         x={1}
         y={1}
         width={totalW - 2}
         height={totalH - 2}
         rx={12}
-        fill="#475569"
-        stroke="#1E293B"
+        fill="#232725"
+        stroke="#3c423e"
         strokeWidth={2}
       />
 
@@ -161,7 +161,7 @@ export const BoardSvg: React.FC<BoardSvgProps> = ({
         width={boardPx + 4}
         height={boardPx + 4}
         rx={6}
-        fill="#334155"
+        fill="#1c201e"
       />
 
       {/* Exit opening notch in right curb on row 2 */}
@@ -170,7 +170,7 @@ export const BoardSvg: React.FC<BoardSvgProps> = ({
         y={framePad + EXIT_ROW * cellSize + 3}
         width={framePad + 1}
         height={cellSize - 6}
-        fill="#334155"
+        fill="#1c201e"
       />
 
       {/* EXIT arrow tucked inside the right curb notch so the board is perfectly centered */}
@@ -179,7 +179,7 @@ export const BoardSvg: React.FC<BoardSvgProps> = ({
           framePad + EXIT_ROW * cellSize + cellSize / 2
         })`}
       >
-        <polygon points="0,-8 9.5,0 0,8" fill="#EF4444" />
+        <polygon points="0,-8 9.5,0 0,8" fill="#d9484e" />
       </g>
 
       {/* 6x6 parking lot tiles */}
@@ -196,10 +196,10 @@ export const BoardSvg: React.FC<BoardSvgProps> = ({
               width={cellSize - 4}
               height={cellSize - 4}
               rx={4}
-              fill={isExitLane ? '#94A3B8' : '#CBD5E1'}
-              fillOpacity={isExitLane ? 0.36 : 0.25}
-              stroke="#64748B"
-              strokeOpacity={0.35}
+              fill={isExitLane ? '#514630' : '#353b37'}
+              fillOpacity={isExitLane ? 0.75 : 0.65}
+              stroke="#4a524d"
+              strokeOpacity={0.45}
               strokeWidth={1}
             />
           );
