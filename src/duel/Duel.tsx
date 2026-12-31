@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { fresh, random, replay, seal, extend, type Log } from "./game";
 import { pack, receive, unpack } from "./mail";
+import {
+  advanceEnvelope,
+  createMatch,
+  detectInAppBrowser,
+  openEnvelope,
+} from "../crypto/envelope";
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
 
@@ -47,12 +53,16 @@ function pruneReceipts(currentKey: string) {
 export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
   const local = mode === "local",
     mail = mode === "mail",
-    live = mode === "live";
+    live = mode === "live",
+    legacyMail = mail && Boolean(fragment?.startsWith("d1.")),
+    v2Mail = mail && !legacyMail;
+  const inApp = v2Mail && detectInAppBrowser();
   const [state, setState] = useState<State>(),
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const [key, setKey] = useState(() => (mail && !fragment ? random(32) : "")),
+    [error, setError] = useState(""),
+    [gameId, setGameId] = useState("");
+  const [key, setKey] = useState(() => (legacyMail && !fragment ? random(32) : "")),
     [out, setOut] = useState(""),
     [shareStatus, setShareStatus] = useState("");
   const secrets = useRef<string[]>([]),
@@ -69,10 +79,35 @@ export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
     let cancelled = false,
       receiving = false,
       failed = false;
-    if (!fragment && (!live || host))
+    if (v2Mail && fragment) {
+      setBusy(true);
+      openEnvelope<{ log: Log }, { secret?: string }>(fragment)
+        .then(async (opened) => {
+          const replayed = await replay(opened.publicState.log);
+          if (cancelled) return;
+          setGameId(opened.gameId);
+          if (opened.privateState?.secret) {
+            secrets.current[opened.seat] = opened.privateState.secret;
+          }
+          update(replayed);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "Cannot open this turn. Check the link and browser.",
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setBusy(false);
+        });
+    } else if (!fragment && (!live || host)) {
       replay(fresh()).then((s) => {
         if (!cancelled) update(s);
       });
+    }
     if (live && channel)
       channel.onmessage = async ({ data }) => {
         try {
@@ -146,9 +181,29 @@ export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
           m: log.m.concat(local ? secrets.current : [secrets.current[player]]),
         };
       const checked = await replay(next);
-      const message = mail ? await pack(next, key) : "";
-      if (!active.current) return;
-      if (mail) {
+      if (v2Mail) {
+        const nextSecret = secret ?? secrets.current[player];
+        if (!gameId) {
+          const created = await createMatch<{ log: Log }, { secret?: string }>(
+            "duel",
+            { log: next },
+            { secret: nextSecret },
+          );
+          if (!active.current) return;
+          setGameId(created.gameId);
+          setOut(url(created.fragment));
+        } else {
+          const { fragment: nextFrag } = await advanceEnvelope<
+            { log: Log },
+            { secret?: string }
+          >(gameId, { log: next }, { secret: nextSecret });
+          if (!active.current) return;
+          setOut(url(nextFrag));
+        }
+        setShareStatus("");
+      } else if (legacyMail) {
+        const message = await pack(next, key);
+        if (!active.current) return;
         const name = slot(log.id),
           saved: Receipt | null = JSON.parse(
             localStorage.getItem(name) ?? "null",
@@ -188,9 +243,17 @@ export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
           ? "Pass & play"
           : live
             ? "Live nearby · Player " + (host ? 1 : 2)
-            : "By message · encrypted"}
+            : v2Mail
+              ? "By message · v2 encrypted"
+              : "By message · encrypted"}
       </small>
       <h2>Tide Vault</h2>
+      {inApp && (
+        <div className="salvo-banner" role="alert">
+          In-app browser detected. Open this link in Safari or Chrome so your
+          match keys stay saved.
+        </div>
+      )}
       <details className="rules-disclosure">
         <summary>How to play</summary>
         <p>
@@ -202,15 +265,22 @@ export default function Duel({ mode, host, channel, fragment, onDone }: Props) {
           Friendly play only. Both bids lock before either opens. Players can
           still abandon a round.
         </p>
-        {mail && (
+        {v2Mail ? (
           <p>
-            Send the key separately once. Use the same browser throughout:
-            clearing its storage loses pending bids. Exchange a link after every
-            lock and reveal, including the final result.
+            No manual key sharing needed. Send each new link back and forth in
+            the same browser profile so your private bid stays locked.
           </p>
+        ) : (
+          mail && (
+            <p>
+              Send the key separately once. Use the same browser throughout:
+              clearing its storage loses pending bids. Exchange a link after
+              every lock and reveal, including the final result.
+            </p>
+          )
         )}
       </details>
-      {mail && (
+      {legacyMail && (
         <div className="duel-mail-box">
           <label htmlFor="key">
             Shared key

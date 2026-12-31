@@ -1,5 +1,11 @@
 import { crypt, enc, pack, random } from "../crypto/legacy";
 import {
+  advanceEnvelope,
+  createMatch,
+  detectInAppBrowser,
+  openEnvelope,
+} from "../crypto/envelope";
+import {
   $,
   bumpEpoch,
   checkpoint,
@@ -139,4 +145,78 @@ export function mail(
     });
   };
   render();
+}
+
+export function mailV2(
+  fragment: string | undefined,
+  enter: (id: string) => void,
+) {
+  const token = bumpEpoch();
+  triplet("By message · v2 encrypted", enter);
+  if (detectInAppBrowser()) {
+    $("extra").innerHTML =
+      `<div class="salvo-banner" role="alert">In-app browser detected. Open this link in Safari or Chrome so your match keys stay saved.</div>`;
+  } else {
+    $("extra").innerHTML =
+      `<p>No manual key sharing needed. Send each new link back and forth in chat.</p>`;
+  }
+
+  if (!fragment) {
+    board("", true, async (next) => {
+      board(next, false, () => {});
+      try {
+        const created = await createMatch("triplet", { log: next }, {});
+        if (token === epoch) {
+          output(link(created.fragment), "Send this v2 turn link");
+        }
+      } catch {
+        if (token === epoch) {
+          fail("Encryption failed. Use HTTPS or localhost.");
+        }
+      }
+    });
+    return;
+  }
+
+  $("status").textContent = "Opening encrypted turn…";
+  openEnvelope<{ log: string }>(fragment)
+    .then((opened) => {
+      if (token !== epoch) return;
+      const log = opened.publicState.log;
+      const state = replay(log);
+      if (state.result) {
+        board(log, false, () => {});
+        return;
+      }
+      board(log, true, async (next) => {
+        board(next, false, () => {});
+        try {
+          const { fragment: nextFrag } = await advanceEnvelope(
+            opened.gameId,
+            { log: next },
+            {},
+          );
+          if (token === epoch) {
+            const done = Boolean(replay(next).result);
+            output(
+              link(nextFrag),
+              done ? "Share final result" : "Send this v2 turn link",
+            );
+          }
+        } catch {
+          if (token === epoch) {
+            fail("Could not encrypt move. Check browser storage.");
+          }
+        }
+      });
+    })
+    .catch((err) => {
+      if (token === epoch) {
+        fail(
+          err instanceof Error
+            ? err.message
+            : "Cannot open this turn. Check the link and browser.",
+        );
+      }
+    });
 }

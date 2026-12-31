@@ -11,6 +11,13 @@ import { Table } from "./App";
 import { RuleTable } from "./RuleTable";
 import { play as match, rules, daily } from "./engine/play";
 import { crypt, decodeUtf8, enc, pack, random, unpack } from "./crypto/legacy";
+import {
+  advanceEnvelope,
+  createMatch,
+  detectInAppBrowser,
+  openEnvelope,
+  peekEnvelopeMeta,
+} from "./crypto/envelope";
 import { initNativeLinks, native } from "./platform";
 import {
   $,
@@ -29,7 +36,7 @@ import {
   view,
 } from "./shelf/dom";
 import { challenge, solo, streak } from "./shelf/solo";
-import { localTriplet, mail, replay } from "./shelf/triplet";
+import { localTriplet, mail, mailV2, replay } from "./shelf/triplet";
 import { live, parseInvite } from "./shelf/webrtc";
 
 const titles: Record<string, string> = {
@@ -226,6 +233,102 @@ function table(
       });
   };
   draw(log, next);
+}
+
+function tableV2(id: string, fragment?: string) {
+  enter(id);
+  const token = bumpEpoch();
+  panel(id, "By message · v2 encrypted");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  if (detectInAppBrowser()) {
+    $("extra").innerHTML =
+      `<div class="salvo-banner" role="alert">In-app browser detected. Open this link in Safari or Chrome so your match keys stay saved.</div>`;
+  } else {
+    $("extra").innerHTML =
+      `<p>No manual key sharing needed. Send each new link back and forth in chat. Play with friends: rolls are not verified.</p>`;
+  }
+
+  const draw = (
+    history: string,
+    play?: (nextLog: string) => void,
+  ) => {
+    const Comp = rules[id] ? RuleTable : Table;
+    r.render(
+      createElement(Comp as typeof Table, {
+        key: history,
+        kind: id as "race" | "dice",
+        log: history,
+        seats: 2,
+        local: false,
+        play,
+      }),
+    );
+  };
+
+  if (!fragment) {
+    draw("", async (history) => {
+      draw(history);
+      try {
+        const created = await createMatch(id, { log: history, seats: 2 }, {});
+        if (token === epoch) {
+          output(
+            link(created.fragment),
+            match(id, history, 2).done
+              ? "Share final result"
+              : "Send this v2 turn link",
+          );
+        }
+      } catch {
+        if (token === epoch) {
+          fail("Encryption unavailable. Use HTTPS.");
+        }
+      }
+    });
+    return;
+  }
+
+  openEnvelope<{ log: string; seats: number }>(fragment)
+    .then((opened) => {
+      if (token !== epoch) return;
+      const log = opened.publicState.log;
+      const state = match(id, log, 2);
+      if (state.done) {
+        draw(log);
+        return;
+      }
+      draw(log, async (history) => {
+        draw(history);
+        try {
+          const { fragment: nextFrag } = await advanceEnvelope(
+            opened.gameId,
+            { log: history, seats: 2 },
+            {},
+          );
+          if (token === epoch) {
+            output(
+              link(nextFrag),
+              match(id, history, 2).done
+                ? "Share final result"
+                : "Send this v2 turn link",
+            );
+          }
+        } catch {
+          if (token === epoch) {
+            fail("Could not encrypt move. Check browser storage.");
+          }
+        }
+      });
+    })
+    .catch((err) => {
+      if (token === epoch) {
+        fail(
+          err instanceof Error
+            ? err.message
+            : "Cannot open this turn. Check the link and browser.",
+        );
+      }
+    });
 }
 
 function home() {
@@ -438,13 +541,11 @@ function shelf() {
           $(id + "Live").hidden = $<HTMLSelectElement>(id + "Seats").value !== "2";
         };
       }
-      $(id + "Mail").onclick = () =>
-        table(
-          id,
-          "",
-          pack(random(32)),
-          rules[id] ? 2 : +$<HTMLSelectElement>(id + "Seats").value,
-        );
+      $(id + "Mail").onclick = () => {
+        const seats = rules[id] ? 2 : +$<HTMLSelectElement>(id + "Seats").value;
+        if (seats === 2) tableV2(id);
+        else table(id, "", pack(random(32)), seats);
+      };
       $(id).onclick = () =>
         table(
           id,
@@ -458,7 +559,7 @@ function shelf() {
     }
   }
   $("solo").onclick = () => solo(1, undefined, enter);
-  $("mail").onclick = () => mail("", pack(random(32)), enter);
+  $("mail").onclick = () => mailV2(undefined, enter);
   $("live").onclick = () => live("triplet", "", "", { catalog, enter, panel, duel });
   view
     .querySelector(".shelf")!
@@ -563,7 +664,22 @@ function route() {
       return fail("Invalid live invitation. Ask for a new one.");
     }
   }
-  if (f.startsWith("e2.")) return salvo("mail", f);
+  if (f.startsWith("e2.")) {
+    try {
+      const meta = peekEnvelopeMeta(f);
+      if (meta.game === "salvo") return salvo("mail", f);
+      if (meta.game === "duel") return duel("mail", { fragment: f });
+      if (meta.game === "triplet") return mailV2(f, enter);
+      if (meta.game === "race" || meta.game === "dice" || rules[meta.game]) {
+        return tableV2(meta.game, f);
+      }
+      shelf();
+      return fail("Unsupported game link.");
+    } catch {
+      shelf();
+      return fail("Invalid encrypted link. Ask for a new one.");
+    }
+  }
   if (f.startsWith("d1.")) duel("mail", { fragment: f });
   else if (f === "veil") expansion("veil");
   else if (/^orbit([1-4])?$/.test(f)) expansion("orbit", +(f.slice(5) || 1));
