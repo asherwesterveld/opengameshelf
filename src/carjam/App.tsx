@@ -843,6 +843,21 @@ export const App: React.FC = () => {
 
   return (
     <div className={`app-root mode-${appMode}`}>
+      <header className="cj-top-strip no-print">
+        <a href="/" className="cj-back-link" aria-label="Back to Open Game Shelf">
+          <span aria-hidden="true">‹</span>
+          <span>Shelf</span>
+        </a>
+        <span className="cj-strip-title">Car Jam</span>
+        <button
+          type="button"
+          className="cj-help-btn"
+          onClick={() => setShowAbout(true)}
+          aria-label="About Car Jam"
+        >
+          ?
+        </button>
+      </header>
       <div className="carjam-workspace no-print">
         <aside className="workspace-rail" aria-label="Car Jam tools">
           <header className="top-nav no-print">

@@ -133,8 +133,8 @@ function enter(id: string, seed?: number) {
   document.title = title + " · Open Game Shelf";
   document.body.dataset.gamePalette = gameDef?.palette || "gold";
   $("gameStripTitle").textContent = title;
-  $("rulesBtn").onclick = () => openRulesSheet(title, rulesCopy);
-  $("overflowBtn").onclick = () =>
+  const openRules = () => openRulesSheet(title, rulesCopy);
+  const openOverflow = () =>
     openOverflowSheet({
       title,
       printable: gameDef?.printable ?? true,
@@ -142,6 +142,19 @@ function enter(id: string, seed?: number) {
       onPrint: () => openSheet(id, title, seed),
       onBack: home,
     });
+  $("rulesBtn").onclick = openRules;
+  $("overflowBtn").onclick = openOverflow;
+  const dRules = document.getElementById("desktopRules");
+  if (dRules) dRules.onclick = openRules;
+  const dOverflow = document.getElementById("desktopOverflow");
+  if (dOverflow) dOverflow.onclick = openOverflow;
+  const dBack = document.getElementById("desktopBack");
+  if (dBack) {
+    const label = activeTab === "shelf" ? "Shelf" : "Library";
+    dBack.textContent = `‹ ${label}`;
+    dBack.setAttribute("aria-label", `Back to ${label}`);
+    dBack.onclick = home;
+  }
   const paperBtn = $("paper");
   paperBtn.hidden = false;
   paperBtn.onclick = () => openSheet(id, title, seed);
@@ -525,7 +538,16 @@ function shelf() {
 
 for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
   btn.onclick = () => {
-    activeTab = (btn.dataset.tab as TabId) || "library";
+    const nextTab = (btn.dataset.tab as TabId) || "library";
+    if (document.body.classList.contains("in-game") || gameAt(location.pathname)) {
+      clear();
+      try {
+        history.pushState(null, "", "/");
+      } catch {
+        // ignore history errors
+      }
+    }
+    activeTab = nextTab;
     shelf();
   };
 }

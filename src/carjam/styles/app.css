@@ -55,6 +55,53 @@ input, progress { accent-color: var(--primary); }
   font-size: 14px;
 }
 
+/* Borderless Top Strip matching Open Game Shelf */
+.cj-top-strip {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) 88px;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  width: 100%;
+  background: #191c1b;
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0
+    max(8px, env(safe-area-inset-left));
+  min-height: calc(44px + env(safe-area-inset-top));
+}
+.cj-back-link {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  min-height: 44px;
+  color: #f2c45a;
+  font: 600 15px system-ui, sans-serif;
+  text-decoration: none;
+}
+.cj-strip-title {
+  text-align: center;
+  font: 600 17px/1.2 'Fraunces', Georgia, serif;
+  color: #f3efe6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cj-help-btn {
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: #a5aba7;
+  font-size: 19px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
 /* Workbench: a library rail above the board on phones, beside it on wide screens. */
 .carjam-workspace {
   width: min(92%, 860px);
@@ -63,7 +110,7 @@ input, progress { accent-color: var(--primary); }
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
-  padding: calc(16px + env(safe-area-inset-top)) 0 12px;
+  padding: 12px 0 12px;
 }
 .workspace-rail {
   min-width: 0;
@@ -386,14 +433,14 @@ input, progress { accent-color: var(--primary); }
 .offline-panel progress { max-width: 100%; }
 .mode-single .offline-panel { max-width: 540px; }
 
-@media (min-width: 600px) and (max-width: 1049px) {
+@media (min-width: 600px) and (max-width: 899px) {
   .mode-single .workspace-rail { width: 100%; max-width: 540px; justify-self: center; }
-  .single-preset-pill { flex-direction: row; }
+  .single-preset-pill { flex-direction: row; white-space: nowrap; font-size: 12px; padding-inline: 6px; }
   .preset-short { display: none; }
   .preset-full { display: inline; }
 }
 
-@media (min-width: 1050px) {
+@media (min-width: 900px) {
   .ogs-shell-footer {
     width: min(94%, 1380px);
   }
