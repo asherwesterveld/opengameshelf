@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Race, Die } from "./Race";
 import { classicPoints, classicRows, match, points } from "./engine/games";
+import { playRoll, playTap } from "./shell/sound";
 const roll = () => Math.floor(Math.random() * 6) + 1;
 export const rows = [
   "Evens · sum",
@@ -173,6 +174,7 @@ export function Table({
                     id={"score" + i}
                     disabled={!active || !rolls || i in cards[p]}
                     onClick={() => {
+                      playTap();
                       if (useClassic) {
                         const nextCards = cards.map((c, j) =>
                           j === p ? { ...c, [i]: scoreRow(dice)[i] } : c,
@@ -224,6 +226,7 @@ export function Table({
             className="cta-primary"
             disabled={rolls === 3}
             onClick={() => {
+              playRoll();
               const nextDice = Array.from({ length: 5 }, (_, i) =>
                 held[i] ? dice[i] : roll(),
               );

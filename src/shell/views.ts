@@ -3,8 +3,8 @@ import { available, daily, modes } from "../engine/play";
 import { parked, slot as carJamSlot } from "../carjam/parking";
 import { carJamEntry, native } from "../platform";
 import { openSheet } from "../paper";
-import { OGS_COMPACT_LOCKUP_SVG, OGS_LOCKUP_SVG } from "../brand";
 import { openQrScanner } from "./qr";
+import { playTap } from "./sound";
 import { $, saves } from "../shelf/dom";
 import { streak } from "../shelf/solo";
 import {
@@ -157,7 +157,7 @@ export const GAME_LIST: readonly GameDef[] = [
     palette: "slate",
     desc: "Hide your 6×6 fleet and trade encrypted salvos by message or pass & play.",
     aliases: "naval battleship salvo",
-    launchModes: ["local", "mail"],
+    launchModes: ["local", "mail", "live"],
   },
   {
     id: "pebbles",
@@ -673,11 +673,6 @@ export function renderLibraryTab(container: HTMLElement, cb: ShellCallbacks) {
   const wrap = document.createElement("div");
   wrap.className = "tab-view";
 
-  const brandHead = document.createElement("div");
-  brandHead.className = "mobile-brand-head";
-  brandHead.innerHTML = `${OGS_LOCKUP_SVG}${OGS_COMPACT_LOCKUP_SVG}`;
-  wrap.append(brandHead);
-
   const savesSec = document.createElement("section");
   savesSec.innerHTML = `<div class="section-head"><h2>Continue Playing</h2><span class="count-pill">${saveItems.length}</span></div>`;
   if (saveItems.length === 0) {
@@ -926,7 +921,6 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
   const wrap = document.createElement("div");
   wrap.className = "tab-view";
   wrap.innerHTML = `
-    <h1 class="mobile-page-title">You</h1>
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-val">${totalFinishes}</div><div class="stat-label">Finishes</div></div>
       <div class="stat-card"><div class="stat-val" style="color:var(--text-primary)">${curStreak}</div><div class="stat-label">Streak</div></div>
@@ -1011,5 +1005,6 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
     p.sound = !p.sound;
     saveUserPrefs(p);
     $("prefSound").setAttribute("aria-checked", String(p.sound));
+    if (p.sound) playTap();
   };
 }

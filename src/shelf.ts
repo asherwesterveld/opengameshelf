@@ -196,7 +196,15 @@ function duel(
   r.render(createElement(Duel, { mode, ...props }));
 }
 
-function salvo(mode: "local" | "mail", fragment?: string) {
+function salvo(
+  mode: "local" | "mail" | "live",
+  props: {
+    host?: boolean;
+    transport?: LiveTransport;
+    fragment?: string;
+    onDone?: () => void;
+  } = {},
+) {
   enter("salvo");
   show("<div class=play id=salvoPanel></div>");
   const r = createRoot($("salvoPanel"));
@@ -204,8 +212,10 @@ function salvo(mode: "local" | "mail", fragment?: string) {
   r.render(
     createElement(Salvo, {
       mode,
-      fragment,
-      onDone: () => saves.finish("salvo"),
+      host: props.host,
+      transport: props.transport,
+      fragment: props.fragment,
+      onDone: props.onDone ?? (() => saves.finish("salvo")),
     }),
   );
 }
@@ -430,6 +440,7 @@ const liveDeps = {
   enter,
   panel,
   duel,
+  salvo,
   fallbackMail: (id: string, seats = 2) => {
     if (id === "triplet") return mailV2(undefined, enter);
     if (id === "duel") return duel("mail", { fragment: "" });
@@ -663,7 +674,7 @@ function route() {
   if (f.startsWith("e2.")) {
     try {
       const meta = peekEnvelopeMeta(f);
-      if (meta.game === "salvo") return salvo("mail", f);
+      if (meta.game === "salvo") return salvo("mail", { fragment: f });
       if (meta.game === "duel") return duel("mail", { fragment: f });
       if (meta.game === "triplet") return mailV2(f, enter);
       if (meta.game === "race" || meta.game === "dice" || rules[meta.game]) {

@@ -89,6 +89,7 @@ export function available(
     multi ||
     action === "local" ||
     action === "duel" ||
+    action === "salvo" ||
     Object.hasOwn(rules, action);
   const solo = !remote && action !== "veil";
   if (

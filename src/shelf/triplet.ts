@@ -5,6 +5,7 @@ import {
   detectInAppBrowser,
   openEnvelope,
 } from "../crypto/envelope";
+import { playTap, playWin } from "../shell/sound";
 import {
   $,
   bumpEpoch,
@@ -57,7 +58,7 @@ export function replay(log: string) {
 export function triplet(mode: string, enter: (id: string) => void) {
   enter("triplet");
   show(
-    `<div class=play><small>${mode}</small><h2>Triplet</h2><p>Make three in a row, including diagonals.</p><div class="triplet-players" id="tripletTurn"><span data-p="0">◆ P1</span><span data-p="1">○ P2</span></div><div id=status role=status></div><div id=grid></div><section id=send></section><div id=extra></div></div>`,
+    `<div class=play><small>${mode}</small><h2>Triplet</h2><p>Make three in a row, including diagonals.</p><div class="game-status-strip"><div id=status role=status></div><span class="game-status-mode">${mode}</span></div><div class="game-play-area"><div class="triplet-players" id="tripletTurn"><span data-p="0">◆ P1</span><span data-p="1">○ P2</span></div><div id=grid></div><section id=send></section><div id=extra></div></div></div>`,
   );
 }
 
@@ -91,7 +92,10 @@ export function board(
       }
       b.disabled = !!(s.result || s.board[i] || !allowed);
     },
-    (i) => play(log + i.toString(16)),
+    (i) => {
+      playTap();
+      play(log + i.toString(16));
+    },
   );
 }
 
@@ -104,6 +108,7 @@ export function localTriplet(
   const next = (log: string) => {
     board(log, true, next);
     if (replay(log).result) {
+      playWin();
       saves.finish("triplet");
       rematch(() => localTriplet("", enter));
     } else {

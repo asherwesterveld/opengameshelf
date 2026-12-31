@@ -2,6 +2,7 @@ import { picker, puzzles } from "../paperData";
 import { sonar, trail, draft, hints } from "../engine/games";
 import { daily, record } from "../engine/play";
 import { WORDS } from "../engine/words";
+import { playTap, playWin } from "../shell/sound";
 import { $, checkpoint, fail, grid, link, output, saves, show } from "./dom";
 
 export const streakKey = "ogs:daily:v1";
@@ -38,7 +39,7 @@ export function solo(
     )
     .join("")}</nav>`;
   show(
-    `<div class=play><small>Solo / Junction ${level} of ${puzzles.length}</small><h2>Green Light</h2><p>Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.</p>${pickerMarkup}<div class=row><span id=status role=status></span><button id=reset class=alt>Restart</button></div><div id=grid></div><section id=send></section><button id=next hidden>Next junction →</button></div>`,
+    `<div class=play><small>Solo / Junction ${level} of ${puzzles.length}</small><h2>Green Light</h2><p>Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.</p><div class="game-status-strip"><span id=status role=status></span><button id=reset class=alt style="min-height:32px;padding:4px 10px;font-size:13px">Restart</button></div><div class="game-play-area">${pickerMarkup}<div id=grid></div><section id=send></section></div><div class="game-action-bar" id="soloActionBar" hidden><button id=next class="cta-primary">Next junction →</button></div></div>`,
   );
   for (const btn of document.querySelectorAll<HTMLButtonElement>(".junction-btn")) {
     btn.onclick = () => solo(Number(btn.dataset.level), undefined, enter);
@@ -77,12 +78,14 @@ export function solo(
         flip(i);
         moves++;
         if (!lights.every(Boolean)) {
+          playTap();
           checkpoint("solo", {
             level,
             moves,
             lights: lights.map(Number).join(""),
           });
         } else {
+          playWin();
           saves.finish("solo", moves);
         }
         render();
@@ -92,7 +95,8 @@ export function solo(
       output(
         `Green Light · Junction ${level} · ${moves} moves\nCan you beat it? ${link("solo" + level)}`,
       );
-      $("next").hidden = false;
+      const bar = document.getElementById("soloActionBar");
+      if (bar) bar.hidden = false;
     }
   }
   $("next").onclick = () => solo((level % puzzles.length) + 1, undefined, enter);
