@@ -591,7 +591,7 @@ function route() {
     const d = daily(time);
     return challenge(d.id, d.seed, [], d, { catalog, panel, enter });
   }
-  if (f.startsWith("join.")) {
+  if (f.startsWith("join_") || f.startsWith("join.")) {
     try {
       const invite = parseInvite(f);
       return live(invite.id, invite.history, invite.code, {

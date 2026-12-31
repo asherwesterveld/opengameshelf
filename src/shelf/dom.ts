@@ -1,6 +1,6 @@
 import type { Root } from "react-dom/client";
 import { shareBase } from "../platform";
-import { shareTurn } from "../share";
+import { canShare, shareTurn } from "../share";
 import { journal } from "../resume";
 
 export const saves = journal();
@@ -99,8 +99,9 @@ export function keyButton() {
 }
 
 export function output(text: string, label = "Share result") {
+  const hasShare = canShare();
   $("send").innerHTML =
-    `<label for=out>${label}</label><textarea readonly id=out rows=3></textarea><div class=row><button id=copy>Copy</button>${typeof navigator.share === "function" ? "<button id=share class=alt>Share…</button>" : ""}</div>`;
+    `<label for=out>${label}</label><textarea readonly id=out rows=3></textarea><div class=row>${hasShare ? "<button id=share>Share…</button><button id=copy class=alt>Copy</button>" : "<button id=copy>Copy</button>"}</div>`;
   $<HTMLTextAreaElement>("out").value = text;
   $("copy").onclick = async () => {
     try {
@@ -114,9 +115,19 @@ export function output(text: string, label = "Share result") {
   const shareBtn = document.getElementById("share");
   if (shareBtn) {
     shareBtn.onclick = () => {
-      const lines = text.split("\n");
-      const url = lines.length > 1 ? lines.pop()! : "";
-      void shareTurn(document.title, lines.join(" "), url);
+      const trimmed = text.trim();
+      if (/^https?:\/\//.test(trimmed) && !trimmed.includes("\n")) {
+        void shareTurn(document.title, "", trimmed);
+        return;
+      }
+      const lines = trimmed.split("\n");
+      const lastLine = lines[lines.length - 1];
+      if (/^https?:\/\//.test(lastLine)) {
+        lines.pop();
+        void shareTurn(document.title, lines.join("\n"), lastLine);
+      } else {
+        void shareTurn(document.title, trimmed, "");
+      }
     };
   }
 }
