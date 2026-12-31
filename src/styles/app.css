@@ -165,8 +165,9 @@ article p {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 9px;
-  margin: 22px auto;
-  max-width: 340px;
+  margin: 16px auto;
+  width: min(100%, 58svh, 500px);
+  max-width: none;
 }
 #grid button {
   aspect-ratio: 1;
@@ -553,11 +554,15 @@ body.in-game .play {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-width: 520px;
+  max-width: 100%;
   margin: 0 auto;
   min-height: 0;
   padding: 0 max(14px, env(safe-area-inset-right)) 0
     max(14px, env(safe-area-inset-left));
+}
+
+body.in-game .play:has(.hv-board) {
+  min-height: calc(100dvh - 52px - env(safe-area-inset-top));
 }
 
 body.in-game .play > h2,
@@ -908,10 +913,19 @@ body:not(.in-game) footer {
     display: none;
   }
   body.in-game .play {
-    padding: 20px 0 32px;
+    max-width: min(94vw, 760px);
+    min-height: calc(100dvh - 64px);
+    padding: 16px 0 24px;
+  }
+  body.in-game .play:has(.hv-board) {
+    max-width: min(94vw, 900px);
+    min-height: calc(100dvh - 64px);
+    padding-bottom: 12px;
   }
   body.in-game #grid {
-    max-width: 400px;
+    width: min(100%, 58svh, 500px);
+    max-width: none;
+    margin: auto;
   }
   .cta-gold,
   .join-card {
