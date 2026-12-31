@@ -1,4 +1,6 @@
 import { getRelaySockets, joinRoom, type JsonValue } from "trystero";
+import { readUserPrefs } from "../shell/storage";
+import { resolveTurnConfig } from "./turn";
 import type { LiveTransport, TransportStatus } from "./types";
 
 const APP_ID = "opengameshelf.org";
@@ -48,10 +50,14 @@ export async function createTrysteroTransport(
     logEvent(`ua=${navigator.userAgent}`);
   }
 
+  const turn = await resolveTurnConfig(readUserPrefs());
+  logEvent(`turn=${turn.note}`);
+
   const room = joinRoom(
     {
       appId: APP_ID,
       password: opts.password,
+      ...(turn.servers.length ? { turnConfig: turn.servers } : {}),
       ...(opts.devNoIdentity ? { userIdentity: "none" } : {}),
     } as Parameters<typeof joinRoom>[0],
     opts.roomId,
