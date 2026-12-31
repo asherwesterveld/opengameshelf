@@ -16,6 +16,10 @@ export const native =
   typeof window !== "undefined" &&
   Boolean((window as CapacitorWindow).Capacitor?.isNativePlatform?.());
 
+if (native && typeof document !== "undefined") {
+  document.documentElement.classList.add("is-native");
+}
+
 export function carJamEntry(isNative = native): string {
   return isNative ? "/carjam.html" : "/carjam/";
 }
