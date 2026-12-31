@@ -950,6 +950,20 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
       </div>
     </section>
     <section>
+      <div class="section-head"><h2>Sync Passphrase</h2><span class="count-pill" id="syncPassBadge">${userPrefs.syncPassphrase ? "On" : "Off"}</span></div>
+      <div class="group-list turn-card">
+        <label class="turn-field" for="prefSyncPass">
+          <span>Passphrase for By message recovery</span>
+          <input id="prefSyncPass" type="password" placeholder="Optional" autocomplete="off">
+        </label>
+        <div class="turn-actions">
+          <button type="button" id="prefSyncSave">Save</button>
+          <button type="button" id="prefSyncClear" class="alt">Clear</button>
+        </div>
+      </div>
+      <p style="margin:8px 4px 0;font-size:12px;color:var(--text-secondary)">Optional. Embeds an encrypted copy of your match keys in By message links so you can open them on any device with your passphrase.</p>
+    </section>
+    <section>
       <div class="section-head"><h2>Live Relay (TURN)</h2><span class="count-pill" id="turnStatusBadge">${userPrefs.turnUrl ? "Configured" : "Off"}</span></div>
       <div class="group-list turn-card">
         <label class="turn-field" for="prefTurnUrl">
@@ -1028,6 +1042,24 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
     saveUserPrefs(p);
     $("prefSound").setAttribute("aria-checked", String(p.sound));
     if (p.sound) playTap();
+  };
+
+  const syncPassEl = $<HTMLInputElement>("prefSyncPass");
+  syncPassEl.value = userPrefs.syncPassphrase || "";
+  $("prefSyncSave").onclick = () => {
+    const p = readUserPrefs();
+    p.syncPassphrase = syncPassEl.value.trim();
+    saveUserPrefs(p);
+    $("syncPassBadge").textContent = p.syncPassphrase ? "On" : "Off";
+    showToast(p.syncPassphrase ? "Sync passphrase saved" : "Sync passphrase cleared");
+  };
+  $("prefSyncClear").onclick = () => {
+    const p = readUserPrefs();
+    p.syncPassphrase = "";
+    saveUserPrefs(p);
+    syncPassEl.value = "";
+    $("syncPassBadge").textContent = "Off";
+    showToast("Sync passphrase cleared");
   };
 
   const turnUrlEl = $<HTMLInputElement>("prefTurnUrl");

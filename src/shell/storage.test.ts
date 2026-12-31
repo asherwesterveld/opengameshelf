@@ -55,6 +55,7 @@ describe("shell storage & backups", () => {
       turnUrl: "",
       turnUsername: "",
       turnCredential: "",
+      syncPassphrase: "",
     });
 
     saveUserPrefs({
@@ -63,6 +64,7 @@ describe("shell storage & backups", () => {
       turnUrl: "https://turn.example.workers.dev",
       turnUsername: "u",
       turnCredential: "p",
+      syncPassphrase: "my-sync-pass",
     });
     expect(readUserPrefs()).toEqual({
       haptics: true,
@@ -70,6 +72,7 @@ describe("shell storage & backups", () => {
       turnUrl: "https://turn.example.workers.dev",
       turnUsername: "u",
       turnCredential: "p",
+      syncPassphrase: "my-sync-pass",
     });
   });
 

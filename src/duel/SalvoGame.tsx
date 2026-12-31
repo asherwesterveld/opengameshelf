@@ -17,6 +17,7 @@ import {
   exportMatchBackup,
   importMatchBackup,
   openEnvelope,
+  PassphraseRequiredError,
 } from "../crypto/envelope";
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
@@ -179,14 +180,21 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
   const [passphrase, setPassphrase] = useState("");
   const [backupText, setBackupText] = useState("");
   const [backupMsg, setBackupMsg] = useState("");
+  const [needsSyncPass, setNeedsSyncPass] = useState(false);
+  const [syncPassInput, setSyncPassInput] = useState("");
+  const [unlockAttempt, setUnlockAttempt] = useState<string | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     if (!isMail || !fragment) return;
     let cancelled = false;
     setBusy(true);
-    openEnvelope<PublicSalvo, PrivateSalvo>(fragment)
+    setNeedsSyncPass(false);
+    openEnvelope<PublicSalvo, PrivateSalvo>(fragment, unlockAttempt)
       .then((opened) => {
         if (cancelled) return;
+        setError("");
         setGameId(opened.gameId);
         setSeat(opened.seat);
         setTurn(opened.turn);
@@ -200,6 +208,9 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
       })
       .catch((err) => {
         if (!cancelled) {
+          if (err instanceof PassphraseRequiredError) {
+            setNeedsSyncPass(true);
+          }
           setError(
             err instanceof Error
               ? err.message
@@ -213,7 +224,7 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
     return () => {
       cancelled = true;
     };
-  }, [isMail, fragment, onDone]);
+  }, [isMail, fragment, onDone, unlockAttempt]);
 
   const activeSeat = isMail || isLive ? seat : localTurn;
   const enemySeat: 0 | 1 = activeSeat === 0 ? 1 : 0;
@@ -490,6 +501,33 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
       )}
 
       {error && <p role="alert">{error}</p>}
+      {needsSyncPass && (
+        <form
+          className="turn-card group-list"
+          style={{ marginTop: 8, marginBottom: 12 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setUnlockAttempt(syncPassInput);
+          }}
+        >
+          <label className="turn-field" htmlFor="salvoSyncPass">
+            <span>Sync passphrase required</span>
+            <input
+              id="salvoSyncPass"
+              type="password"
+              placeholder="Enter sync passphrase"
+              value={syncPassInput}
+              onChange={(e) => setSyncPassInput(e.target.value)}
+              autoComplete="off"
+            />
+          </label>
+          <div className="turn-actions">
+            <button type="submit" disabled={busy}>
+              Unlock match
+            </button>
+          </div>
+        </form>
+      )}
 
       {pub.phase === "done" ? (
         <div className="duel-result-card">
