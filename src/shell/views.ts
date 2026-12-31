@@ -408,7 +408,12 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
     mail: "By message",
     live: "Live nearby",
   };
-  const modesHtml = g.launchModes
+  const orderedModes =
+    (prefs.mode === "mail" || prefs.mode === "live") &&
+    g.launchModes.includes(prefs.mode)
+      ? [prefs.mode, ...g.launchModes.filter((m) => m !== prefs.mode)]
+      : g.launchModes;
+  const modesHtml = orderedModes
     .map((m, idx) => {
       return `<button type="button" class="launch-mode-btn${idx === 0 ? "" : " secondary"}" data-launch-mode="${m}"><span>${modeLabel[m]}</span><span aria-hidden="true">›</span></button>`;
     })
@@ -588,6 +593,14 @@ export function renderLibraryTab(container: HTMLElement, cb: ShellCallbacks) {
 
   const wrap = document.createElement("div");
   wrap.className = "tab-view";
+
+  const joinSec = document.createElement("section");
+  joinSec.innerHTML = `<button type="button" id="libJoinBtn" class="join-card"><span class="join-card-body"><span class="join-card-title">Join a game</span><span class="join-card-meta">Paste an invite or encrypted turn link</span></span><span class="join-card-chevron" aria-hidden="true">›</span></button>`;
+  joinSec.querySelector<HTMLButtonElement>("#libJoinBtn")!.onclick = () => {
+    hapticTap();
+    openJoinSheet(cb);
+  };
+  wrap.append(joinSec);
 
   const savesSec = document.createElement("section");
   savesSec.innerHTML = `<div class="section-head"><h2>Continue Playing</h2><span class="count-pill">${saveItems.length}</span></div>`;

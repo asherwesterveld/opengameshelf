@@ -43,13 +43,15 @@ public class MainActivity extends BridgeActivity {
         if (data == null || !"https".equals(data.getScheme()) || !"opengameshelf.org".equals(data.getHost())) {
             return;
         }
+        setIntent(new Intent(Intent.ACTION_MAIN));
         String quoted = JSONObject.quote(data.toString());
         String js = "window.__ogsPendingUrl=" + quoted
             + ";window.dispatchEvent(new CustomEvent('ogs-open-url',{detail:" + quoted + "}));";
+        String jsRetry = "if(window.__ogsPendingUrl){window.dispatchEvent(new CustomEvent('ogs-open-url',{detail:window.__ogsPendingUrl}));}";
         WebView webView = getBridge() != null ? getBridge().getWebView() : null;
         if (webView != null) {
             webView.post(() -> webView.evaluateJavascript(js, null));
-            webView.postDelayed(() -> webView.evaluateJavascript(js, null), 700);
+            webView.postDelayed(() -> webView.evaluateJavascript(jsRetry, null), 700);
         }
     }
 }

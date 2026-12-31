@@ -71,7 +71,7 @@ export function Table({
               : `Player ${leaders[0]} wins!`}
           </span>
         ) : active ? (
-          `Player ${p + 1} to move`
+          local ? `Player ${p + 1} to move` : `Your turn · Player ${p + 1} (by message)`
         ) : (
           "Waiting for a reply"
         )}

@@ -40,33 +40,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 }
 input, progress { accent-color: var(--primary); }
 
-/* Matching Open Game Shelf shell header & footer */
-.ogs-shell-header,
+/* Matching Open Game Shelf shell footer */
 .ogs-shell-footer {
   width: min(92%, 860px);
-  margin: 0 auto;
+  margin: 28px auto 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-}
-.ogs-shell-header {
-  padding: 20px 0;
-  border-bottom: 1px solid var(--border);
-}
-.ogs-shell-footer {
-  margin-top: 28px;
   padding: 20px 0;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 14px;
-}
-.ogs-shell-tag {
-  font: bold 12px ui-monospace, SFMono-Regular, Menlo, monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--positive);
 }
 
 /* Workbench: a library rail above the board on phones, beside it on wide screens. */
@@ -77,7 +63,7 @@ input, progress { accent-color: var(--primary); }
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
-  padding: 16px 0 12px;
+  padding: calc(16px + env(safe-area-inset-top)) 0 12px;
 }
 .workspace-rail {
   min-width: 0;
@@ -408,7 +394,6 @@ input, progress { accent-color: var(--primary); }
 }
 
 @media (min-width: 1050px) {
-  .ogs-shell-header,
   .ogs-shell-footer {
     width: min(94%, 1380px);
   }

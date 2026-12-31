@@ -2,10 +2,8 @@ import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import { paths, gameAt } from "./pages";
 import { openSheet } from "./paper";
-import { OGS_COMPACT_LOCKUP_SVG, OGS_LOCKUP_SVG } from "./brand";
 import {
   closeAllSheets,
-  openJoinSheet,
   renderLibraryTab,
   renderShelfTab,
   renderYouTab,
@@ -107,9 +105,6 @@ function syncTabChrome(inGame: boolean) {
     const label = activeTab === "shelf" ? "Shelf" : "Library";
     homeBtn.innerHTML = `<span aria-hidden="true">‹</span><span>${label}</span>`;
     homeBtn.setAttribute("aria-label", `Back to ${label}`);
-  } else {
-    homeBtn.innerHTML = `${OGS_LOCKUP_SVG}${OGS_COMPACT_LOCKUP_SVG}`;
-    homeBtn.setAttribute("aria-label", "Open Game Shelf");
   }
   for (const el of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
     const active = el.dataset.tab === activeTab;
@@ -295,6 +290,8 @@ function tableV2(id: string, fragment?: string) {
   };
 
   if (!fragment) {
+    $("send").innerHTML =
+      `<p class="mail-hint">By message: play your first turn below to generate an encrypted invite link to send.</p>`;
     draw("", async (history) => {
       draw(history);
       try {
@@ -325,6 +322,8 @@ function tableV2(id: string, fragment?: string) {
         draw(log);
         return;
       }
+      $("send").innerHTML =
+        `<p class="mail-hint">By message: play your turn below to generate the encrypted reply link.</p>`;
       draw(log, async (history) => {
         draw(history);
         try {
@@ -475,7 +474,6 @@ for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
     shelf();
   };
 }
-$("joinTop").onclick = () => openJoinSheet(shellCallbacks);
 $("sheetBackdrop").onclick = closeAllSheets;
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeAllSheets();

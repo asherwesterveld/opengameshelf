@@ -14,19 +14,11 @@
     <title>Open Game Shelf</title>
   </head>
   <body>
-    <header class="app-header">
-      <button id="home" type="button" aria-label="Open Game Shelf"><b>▥</b><span>Open Game Shelf</span></button>
-      <nav id="desktopTabs" class="desktop-tabs" aria-label="Primary navigation">
-        <button type="button" class="desktop-tab" data-tab="library" aria-current="page">Library</button>
-        <button type="button" class="desktop-tab" data-tab="shelf">Shelf</button>
-        <button type="button" class="desktop-tab" data-tab="you">You</button>
-      </nav>
-      <div id="topActions" class="top-actions">
-        <button id="joinTop" type="button" class="top-pill">Join</button>
-      </div>
-      <button id="paper" class="alt" hidden>Print</button>
-    </header>
     <main>
+      <div id="gameBar" class="game-bar">
+        <button id="home" type="button" aria-label="Back to Library">‹ Library</button>
+        <button id="paper" type="button" class="alt" hidden>Print</button>
+      </div>
       <div id="view"></div>
       <p role="alert" id="err"></p>
     </main>

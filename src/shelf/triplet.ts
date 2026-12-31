@@ -162,6 +162,8 @@ export function mailV2(
   }
 
   if (!fragment) {
+    $("send").innerHTML =
+      `<p class="mail-hint">By message: play your first turn below to generate an encrypted invite link to send.</p>`;
     board("", true, async (next) => {
       board(next, false, () => {});
       try {
@@ -188,6 +190,8 @@ export function mailV2(
         board(log, false, () => {});
         return;
       }
+      $("send").innerHTML =
+        `<p class="mail-hint">By message: play your turn below to generate the encrypted reply link.</p>`;
       board(log, true, async (next) => {
         board(next, false, () => {});
         try {
