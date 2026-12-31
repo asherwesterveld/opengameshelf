@@ -710,6 +710,47 @@ body.in-game .play > p:first-of-type {
   color: var(--text-secondary);
 }
 
+.live-fail-reason {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #1d211f;
+  border: 1px solid rgba(242, 196, 90, 0.35);
+  color: var(--accent-gold);
+  font: 600 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.live-diag-details {
+  text-align: left;
+  border-radius: 10px;
+  background: #1d211f;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.live-diag-details summary {
+  cursor: pointer;
+  padding: 10px 12px;
+  font: 600 12.5px system-ui, sans-serif;
+  color: var(--text-secondary);
+}
+
+.live-diag-pre {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  border-top: 1px solid var(--border-subtle);
+  font: 400 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .live-spinner {
   width: 28px;
   height: 28px;

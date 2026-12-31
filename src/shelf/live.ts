@@ -123,16 +123,70 @@ export function liveRoom(
     : { roomId: opts.roomId!, password: opts.password! };
   const inviteUrl = `${shareBase()}#${formatLiveFragment(creds.roomId, creds.password)}`;
 
-  const renderTimeout = () => {
+  const escapeHtml = (s: string) =>
+    s.replace(/[&<>"']/g, (ch) =>
+      ch === "&"
+        ? "&amp;"
+        : ch === "<"
+          ? "&lt;"
+          : ch === ">"
+            ? "&gt;"
+            : ch === '"'
+              ? "&quot;"
+              : "&#39;",
+    );
+
+  const renderTimeout = (
+    detail?: string,
+    diag?: { reason: string; log: string },
+  ) => {
     if (epoch !== token) return;
+    const reason = diag?.reason || detail || "Direct connection timed out.";
+    const report =
+      diag?.log ||
+      [
+        "Open Game Shelf — Live Diagnostics",
+        `Time: ${new Date().toISOString()}`,
+        `Role: ${isHost ? "host" : "guest"} | Room: ${creds.roomId.slice(0, 4)}…`,
+        `Reason: ${reason}`,
+        `Online: ${typeof navigator === "undefined" ? "unknown" : navigator.onLine}`,
+        typeof navigator !== "undefined" ? `UA: ${navigator.userAgent}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+    const hasShare = canShare();
     show(
-      `<div class="play"><div class="live-timeout-banner" role="alert"><h3>Couldn't connect directly</h3><p>Couldn't connect directly. Try having one player switch between Wi-Fi and mobile data, or continue via By message instead.</p><div class="live-actions"><button type="button" id="liveFallbackMail">Continue via By message</button><button type="button" id="liveRetry" class="alt">Retry</button><button type="button" id="liveCancelTimeout" class="alt">Cancel</button></div></div></div>`,
+      `<div class="play"><div class="live-timeout-banner" role="alert"><h3>Couldn't connect directly</h3><p class="live-fail-reason">${escapeHtml(reason)}</p><p>Try having one player switch between Wi-Fi and mobile data, or continue via By message instead.</p><details class="live-diag-details"><summary>Troubleshooting log</summary><pre class="live-diag-pre">${escapeHtml(report)}</pre></details><div class="live-actions"><button type="button" id="liveFallbackMail">Continue via By message</button><button type="button" id="liveRetry" class="alt">Retry</button>${hasShare ? '<button type="button" id="liveShareLog" class="alt">Share log</button>' : ""}<button type="button" id="liveCopyLog" class="alt">Copy log</button><button type="button" id="liveCancelTimeout" class="alt">Cancel</button></div></div></div>`,
     );
     $("liveFallbackMail").onclick = () => {
       clear();
       deps.fallbackMail(id, maxSeats);
     };
     $("liveRetry").onclick = () => liveRoom(id, opts, deps);
+    const shareLogBtn = document.getElementById("liveShareLog");
+    if (shareLogBtn) {
+      shareLogBtn.onclick = () => {
+        void shareTurn("Open Game Shelf · Live Log", report, "");
+      };
+    }
+    $("liveCopyLog").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(report);
+        $("liveCopyLog").textContent = "Log copied";
+      } catch {
+        const pre = document.querySelector(".live-diag-pre");
+        const details = document.querySelector(".live-diag-details");
+        if (details instanceof HTMLDetailsElement) details.open = true;
+        if (pre) {
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+        }
+        $("liveCopyLog").textContent = "Select & copy log above";
+      }
+    };
     $("liveCancelTimeout").onclick = () => {
       clear();
       deps.onCancel();
@@ -278,10 +332,10 @@ export function liveRoom(
         if (startBtn) startBtn.onclick = startMatch;
       }
 
-      t.onStatusChange((status: TransportStatus) => {
+      t.onStatusChange((status: TransportStatus, detail?: string) => {
         if (epoch !== token) return;
         if (status === "timeout" && !started) {
-          renderTimeout();
+          renderTimeout(detail, t.getDiagnostics?.());
           return;
         }
         if (status === "reconnecting" && started) {
@@ -356,8 +410,22 @@ export function liveRoom(
         });
       }
     })
-    .catch(() => {
-      if (epoch === token) renderTimeout();
+    .catch((err: unknown) => {
+      if (epoch !== token) return;
+      const e = err instanceof Error ? err : new Error(String(err));
+      const reason = `${e.name}: ${e.message}`;
+      const log = [
+        "Open Game Shelf — Live Diagnostics",
+        `Time: ${new Date().toISOString()}`,
+        `Role: ${isHost ? "host" : "guest"} | Room: ${creds.roomId.slice(0, 4)}…`,
+        `Reason: ${reason}`,
+        `Online: ${typeof navigator === "undefined" ? "unknown" : navigator.onLine}`,
+        typeof navigator !== "undefined" ? `UA: ${navigator.userAgent}` : "",
+        e.stack ? `\nStack:\n${e.stack}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n");
+      renderTimeout(reason, { reason, log });
     });
 }
 
