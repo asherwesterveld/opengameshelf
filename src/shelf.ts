@@ -2,8 +2,15 @@ import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import { paths, gameAt } from "./pages";
 import { openSheet } from "./paper";
-import { parked, slot } from "./carjam/parking";
-import { renderLibrary } from "./library/index.js";
+import {
+  closeAllSheets,
+  openJoinSheet,
+  renderLibraryTab,
+  renderShelfTab,
+  renderYouTab,
+  type ShellCallbacks,
+  type TabId,
+} from "./shell/views";
 import Games from "./expansion/Games";
 import Duel from "./duel/Duel";
 import Salvo from "./duel/Salvo";
@@ -35,7 +42,7 @@ import {
   show,
   view,
 } from "./shelf/dom";
-import { challenge, solo, streak } from "./shelf/solo";
+import { challenge, solo } from "./shelf/solo";
 import { localTriplet, mail, mailV2, replay } from "./shelf/triplet";
 import { live, parseInvite } from "./shelf/webrtc";
 
@@ -90,10 +97,28 @@ const catalog: Record<string, [string, string, string]> = {
 };
 
 let shelfRendered = false;
+let activeTab: TabId = "library";
+
+function syncTabChrome(inGame: boolean) {
+  document.body.classList.toggle("in-game", inGame);
+  const homeBtn = $("home");
+  if (inGame) {
+    const label = activeTab === "shelf" ? "Shelf" : "Library";
+    homeBtn.innerHTML = `<span aria-hidden="true">‹</span><span>${label}</span>`;
+  } else {
+    homeBtn.innerHTML = `<b>▥</b><span>Open Game Shelf</span>`;
+  }
+  for (const el of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
+    const active = el.dataset.tab === activeTab;
+    el.setAttribute("aria-current", active ? "page" : "false");
+  }
+}
 
 function enter(id: string, seed?: number) {
   const fromShelf = shelfRendered;
   shelfRendered = false;
+  closeAllSheets();
+  syncTabChrome(true);
   const title = titles[id] || catalog[id][0];
   document.title = title + " · Open Game Shelf";
   const paperBtn = $("paper");
@@ -332,249 +357,126 @@ function tableV2(id: string, fragment?: string) {
 }
 
 function home() {
+  const wasInGame = document.body.classList.contains("in-game");
   clear();
+  closeAllSheets();
   try {
     if (gameAt(location.pathname)) history.pushState(null, "", "/");
     else history.replaceState(null, "", location.href.split("#")[0]);
   } catch {
     // ignore history errors
   }
+  if (!wasInGame && activeTab !== "library") {
+    activeTab = "library";
+  }
   shelf();
 }
 $("home").onclick = home;
 
-function shortcuts() {
-  const today = daily();
-  const last = streak();
-  const bar = document.createElement("div");
-  bar.className = "shortcuts";
-  bar.innerHTML = `<button id=daily>${last?.day === today.day ? "✓ Replay" : "Daily"} · ${catalog[today.id][0]}</button><button id=join>Join a game</button><small>${last && today.day - last.day <= 1 ? last.streak : 0} day streak · best ${last?.best || 0} · UTC</small>`;
-  document.querySelector(".library-tools")!.before(bar);
-  $("daily").onclick = () => {
-    const d = daily();
-    challenge(d.id, d.seed, [], d, { catalog, panel, enter });
-  };
-  $("join").onclick = () => {
-    show(
-      `<div class=play><h2>Join a game</h2><label for=invite>Paste a turn link or live invitation from a friend</label><textarea id=invite maxlength=18000></textarea><button id=openInvite>Continue</button></div>`,
-    );
-    $("openInvite").onclick = () => {
-      const fragment = $<HTMLTextAreaElement>("invite")
-        .value.trim()
-        .split("#")
-        .pop() || "";
-      if (!/^(?:[dgt]1\.|e2\.|join\.)[A-Za-z0-9._-]+$/.test(fragment)) {
-        return fail("Paste a complete game link.");
-      }
-      location.hash = fragment;
-    };
-  };
-}
-
-function progress() {
-  const names: Record<string, string> = {
-    solo: "Green Light",
-    triplet: "Triplet",
-    veil: "Veil Run",
-    orbit: "Orbit Lines",
-    salvo: "Salvo Fleet",
-    ...Object.fromEntries(
-      Object.entries(catalog).map(([id, [title]]) => [id, title]),
-    ),
-  };
-  const box = document.createElement("section");
-  box.id = "progress";
-  const rows: string[] = [];
-  let total = 0;
-  for (const [id, title] of Object.entries(names)) {
-    const { count, best } = saves.stats(id);
-    total += count;
-    if (count) {
-      rows.push(
-        `${title}: ${count}${best ? " · best " + best + " moves" : ""}`,
-      );
+const shellCallbacks: ShellCallbacks = {
+  switchTab(tab) {
+    activeTab = tab;
+    shelf();
+  },
+  launchGame(gameId, mode, seats = 2) {
+    if (gameId === "car") {
+      location.href = carJamEntry();
+      return;
     }
-    const data = saves.load(id) as
-      | {
-          level?: number;
-          moves?: number;
-          lights?: string;
-          log?: string;
-          seats?: number;
-          hand?: { dice: number[]; held: boolean[]; rolls: number };
-          seed?: number;
-          actions?: (number | string)[];
-        }
-      | null;
-    if (!data) continue;
-    const row = document.createElement("div");
-    row.className = "row";
-    const btn = document.createElement("button");
-    btn.id = "resume-" + id;
-    btn.textContent = "Resume " + title;
-    btn.onclick = () => {
-      try {
-        if (id === "solo") solo(data.level!, data as { moves: number; lights: string }, enter);
-        else if (id === "triplet") localTriplet(data.log || "", enter);
-        else if (id === "race" || id === "dice" || rules[id]) {
-          table(id, data.log || "", null, data.seats, data.hand);
-        } else {
-          challenge(id, data.seed!, data.actions || [], undefined, {
-            catalog,
-            panel,
-            enter,
-          });
-        }
-      } catch {
-        saves.remove(id);
-        home();
-        fail("That save could not be restored. Other games are unchanged.");
+    if (gameId === "solo") return solo(1, undefined, enter);
+    if (gameId === "triplet") {
+      if (mode === "mail") return mailV2(undefined, enter);
+      if (mode === "live") return live("triplet", "", "", { catalog, enter, panel, duel });
+      return localTriplet("", enter);
+    }
+    if (gameId === "duel") {
+      if (mode === "mail") return duel("mail", { fragment: "" });
+      if (mode === "live") return live("duel", "", "", { catalog, enter, panel, duel });
+      return duel("local");
+    }
+    if (gameId === "salvo") {
+      return salvo(mode === "mail" ? "mail" : "local");
+    }
+    if (gameId === "orbit" || gameId === "veil") return expansion(gameId);
+    if (gameId === "race" || gameId === "dice" || rules[gameId]) {
+      if (mode === "live") return live(gameId, "", "", { catalog, enter, panel, duel });
+      if (mode === "mail") {
+        if (seats === 2) return tableV2(gameId);
+        return table(gameId, "", pack(random(32)), seats);
       }
-    };
-    const discard = document.createElement("button");
-    discard.id = "discard-" + id;
-    discard.className = "alt";
-    discard.textContent = "Discard";
-    discard.setAttribute("aria-label", "Discard " + title + " save");
-    discard.onclick = () => {
-      saves.remove(id);
-      row.remove();
-    };
-    row.append(btn, discard);
-    box.append(row);
-  }
-  if (location.protocol !== "file:") {
-    const saved = parked();
-    const car = document.querySelector("article.car");
+      return table(gameId, "", null, seats);
+    }
+    return challenge(gameId, random(1)[0] + 1, [], undefined, {
+      catalog,
+      panel,
+      enter,
+    });
+  },
+  resumeGame(id, data) {
     try {
-      const stats = JSON.parse(localStorage.getItem("ogs:carjam:stats") || "null");
-      if (
-        stats &&
-        Number.isSafeInteger(stats.solved) &&
-        stats.solved > 0 &&
-        Number.isSafeInteger(stats.optimal)
-      ) {
-        const label = `${stats.solved} solved · ${stats.optimal} optimal`;
-        rows.push("Car Jam: " + label);
-        const meta = document.createElement("p");
-        meta.textContent = label;
-        if (car) car.append(meta);
+      if (id === "solo") {
+        solo(data.level as number, data as { moves: number; lights: string }, enter);
+      } else if (id === "triplet") {
+        localTriplet((data.log as string) || "", enter);
+      } else if (id === "race" || id === "dice" || rules[id]) {
+        table(
+          id,
+          (data.log as string) || "",
+          null,
+          (data.seats as number) || 2,
+          data.hand as { dice: number[]; held: boolean[]; rolls: number } | undefined,
+        );
+      } else {
+        challenge(
+          id,
+          data.seed as number,
+          (data.actions as (number | string)[]) || [],
+          undefined,
+          { catalog, panel, enter },
+        );
       }
     } catch {
-      // ignore storage errors
+      saves.remove(id);
+      home();
+      fail("That save could not be restored. Other games are unchanged.");
     }
-    if (saved && (saved.log || saved.peek)) {
-      const row = document.createElement("div");
-      row.className = "row";
-      const btn = document.createElement("a");
-      btn.id = "resume-carjam";
-      btn.href = carJamEntry() + "?code=" + encodeURIComponent(saved.code);
-      btn.textContent = saved.log
-        ? `Resume Car Jam · ${saved.log.length / 2} ${saved.log.length === 2 ? "move" : "moves"}`
-        : "Resume Car Jam · solution viewed";
-      const discard = document.createElement("button");
-      discard.className = "alt";
-      discard.textContent = "Discard";
-      discard.setAttribute("aria-label", "Discard Car Jam save");
-      discard.onclick = () => {
-        try {
-          localStorage.removeItem(slot);
-          row.remove();
-        } catch {
-          fail("Could not clear this save.");
-        }
-      };
-      row.append(btn, discard);
-      box.prepend(row);
-    }
-  }
-  const details = document.createElement("details");
-  const summary = document.createElement("summary");
-  summary.textContent = `This device · ${total} recorded finishes`;
-  details.append(summary);
-  const p = document.createElement("p");
-  p.textContent =
-    rows.join(" • ") ||
-    "Play a solo puzzle or pass the phone to start tracking results.";
-  details.append(p);
-  const note = document.createElement("p");
-  note.textContent =
-    "One save per supported game. A new move replaces the old save. Private matches, live sessions and shared keys are not saved here.";
-  details.append(note);
-  box.append(details);
-  view.prepend(box);
-}
-
-function art(duo: boolean) {
-  return `<div aria-hidden=true class="art ${duo ? "duo" : ""}"><i>${Array.from("101010101", (v) => `<b class="${+v ? "on" : ""}"></b>`).join("")}</i></div>`;
-}
+  },
+  openDaily() {
+    const d = daily();
+    challenge(d.id, d.seed, [], d, { catalog, panel, enter });
+  },
+  openJoinFragment(fragment) {
+    location.hash = fragment;
+  },
+  rerender() {
+    if (shelfRendered) shelf();
+  },
+};
 
 function shelf() {
   shelfRendered = true;
   document.title = "Open Game Shelf";
   $("paper").hidden = true;
-  show(
-    `<h1>Pick a game.</h1><p>Play on your own, pass a turn in chat, or meet on the same network.</p><div class=shelf><article>${art(false)}<small>01 / Solo puzzle</small><h2>Green Light</h2><p>Light up the whole junction. Send your score and challenge a friend.</p><button id=solo>Play solo →</button></article><article>${art(true)}<small>02 / Two players</small><h2>Triplet</h2><p>Claim three in a row on a four-by-four board. Diagonals count.</p><div class=row><button id=local>Pass & play</button><button id=mail>By message</button><button id=live class=alt>Live nearby</button></div></article><article><small>Two players · Hidden moves</small><div class=stamp>◇ ◆</div><h2>Tide Vault</h2><p>Choose in secret. Reveal once both players have locked in.</p><div class=row><button id=duel>Pass & play</button><button id=duelMail class=alt>By message</button><button id=duelLive class=alt>Live nearby</button></div></article>${Object.entries(
-      catalog,
-    )
-      .map(
-        ([id, [name, desc, icon]]) =>
-          `<article><small>${["dice", "race"].includes(id) ? "2–4 players" : rules[id] ? "2 players" : "Solo challenge"}</small><div class=stamp>${icon}</div><h2>${name}</h2><p>${desc}</p>${["dice", "race"].includes(id) ? `<label>Players <select id=${id}Seats><option>2</option><option>3</option><option>4</option></select></label>` : ""}<div class=row><button id=${id}>${rules[id] || ["dice", "race"].includes(id) ? "Pass & play" : "Play solo →"}</button>${rules[id] || ["dice", "race"].includes(id) ? `<button class=alt id=${id}Mail>By message</button><button class=alt id=${id}Live>Live nearby</button>` : ""}</div></article>`,
-      )
-      .join(
-        "",
-      )}</div><article class="car row"><div><small>Solo · Puzzle studio</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="${location.protocol === "file:" ? "https://opengameshelf.org/carjam/" : carJamEntry()}">Open Car Jam →</a>${location.protocol === "file:" ? "" : `<a class="alt" href="${carJamEntry()}?mode=print">Print studio</a>`}</article>`,
-  );
-  $("duel").onclick = () => duel("local");
-  $("duelMail").onclick = () => duel("mail", { fragment: "" });
-  if (native) {
-    $<HTMLButtonElement>("duelMail").disabled = true;
-    $("duelMail").textContent = "Message play requires a browser";
-  }
-  $("duelLive").onclick = () => live("duel", "", "", { catalog, enter, panel, duel });
-  $("local").onclick = () => localTriplet("", enter);
-  for (const id of Object.keys(catalog)) {
-    if (document.getElementById(id + "Mail")) {
-      $(id + "Live").onclick = () => live(id, "", "", { catalog, enter, panel, duel });
-      if (!rules[id]) {
-        $<HTMLSelectElement>(id + "Seats").onchange = () => {
-          $(id + "Live").hidden = $<HTMLSelectElement>(id + "Seats").value !== "2";
-        };
-      }
-      $(id + "Mail").onclick = () => {
-        const seats = rules[id] ? 2 : +$<HTMLSelectElement>(id + "Seats").value;
-        if (seats === 2) tableV2(id);
-        else table(id, "", pack(random(32)), seats);
-      };
-      $(id).onclick = () =>
-        table(
-          id,
-          "",
-          null,
-          rules[id] ? 2 : +$<HTMLSelectElement>(id + "Seats").value,
-        );
-    } else {
-      $(id).onclick = () =>
-        challenge(id, random(1)[0] + 1, [], undefined, { catalog, panel, enter });
-    }
-  }
-  $("solo").onclick = () => solo(1, undefined, enter);
-  $("mail").onclick = () => mailV2(undefined, enter);
-  $("live").onclick = () => live("triplet", "", "", { catalog, enter, panel, duel });
-  view
-    .querySelector(".shelf")!
-    .insertAdjacentHTML(
-      "beforeend",
-      `<article data-game="veil"><small>Two players · Hidden paths</small><h2>Veil Run</h2><p>Plan your route in secret and pass the phone.</p><button id=veil>Pass & play</button></article><article data-game="orbit"><small>Solo · Logic</small><h2>Orbit Lines</h2><p>Solve the constellation puzzle and share your result.</p><button id=orbit>Play solo →</button></article><article data-game="salvo"><small>Two players · v2 encrypted</small><h2>Salvo Fleet</h2><p>Hide your fleet and trade encrypted salvos by message or pass &amp; play.</p><div class=row><button id=salvo>Pass & play</button><button id=salvoMail class=alt>By message</button></div></article>`,
-    );
-  $("veil").onclick = () => expansion("veil");
-  $("orbit").onclick = () => expansion("orbit");
-  $("salvo").onclick = () => salvo("local");
-  $("salvoMail").onclick = () => salvo("mail");
-  renderLibrary();
-  shortcuts();
-  progress();
+  $("err").textContent = "";
+  closeAllSheets();
+  syncTabChrome(false);
+  show("");
+  if (activeTab === "library") renderLibraryTab(view, shellCallbacks);
+  else if (activeTab === "shelf") renderShelfTab(view, shellCallbacks);
+  else renderYouTab(view, shellCallbacks);
 }
+
+for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
+  btn.onclick = () => {
+    activeTab = (btn.dataset.tab as TabId) || "library";
+    shelf();
+  };
+}
+$("joinTop").onclick = () => openJoinSheet(shellCallbacks);
+$("sheetBackdrop").onclick = closeAllSheets;
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeAllSheets();
+});
 
 function unlock(f: string) {
   const generic = f.startsWith("g1.");
