@@ -13,6 +13,7 @@ export type UserPrefs = {
   turnUrl?: string;
   turnUsername?: string;
   turnCredential?: string;
+  syncPassphrase?: string;
 };
 
 const LIB_KEY = "ogs:library:v1";
@@ -64,18 +65,20 @@ export function readUserPrefs(): UserPrefs {
     turnUrl: "",
     turnUsername: "",
     turnCredential: "",
+    syncPassphrase: "",
   };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
     if (!saved || typeof saved !== "object" || Array.isArray(saved)) return fresh;
-    const clean = (v: unknown) =>
-      typeof v === "string" ? v.trim().slice(0, 512) : "";
+    const clean = (v: unknown, max = 512) =>
+      typeof v === "string" ? v.trim().slice(0, max) : "";
     return {
       haptics: saved.haptics !== false,
       sound: saved.sound === true,
       turnUrl: clean(saved.turnUrl),
       turnUsername: clean(saved.turnUsername),
       turnCredential: clean(saved.turnCredential),
+      syncPassphrase: clean(saved.syncPassphrase, 256),
     };
   } catch {
     return fresh;

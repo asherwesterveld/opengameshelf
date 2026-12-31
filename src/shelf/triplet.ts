@@ -4,6 +4,7 @@ import {
   createMatch,
   detectInAppBrowser,
   openEnvelope,
+  PassphraseRequiredError,
 } from "../crypto/envelope";
 import { playTap, playWin } from "../shell/sound";
 import {
@@ -155,6 +156,7 @@ export function mail(
 export function mailV2(
   fragment: string | undefined,
   enter: (id: string) => void,
+  passphraseOverride?: string,
 ) {
   const token = bumpEpoch();
   triplet("By message · v2 encrypted", enter);
@@ -190,7 +192,7 @@ export function mailV2(
   }
 
   $("status").textContent = "Opening encrypted turn…";
-  openEnvelope<{ log: string }>(fragment)
+  openEnvelope<{ log: string }>(fragment, passphraseOverride)
     .then((opened) => {
       if (token !== epoch) return;
       const log = opened.publicState.log;
@@ -213,7 +215,7 @@ export function mailV2(
             const done = Boolean(replay(next).result);
             output(
               link(nextFrag),
-              done ? "Share final result" : "Send this v2 turn link",
+              done ? "Share final result" : "Send this turn link",
             );
           }
         } catch (err) {
@@ -228,12 +230,23 @@ export function mailV2(
       });
     })
     .catch((err) => {
-      if (token === epoch) {
-        fail(
-          err instanceof Error
-            ? err.message
-            : "Cannot open this turn. Check the link and browser.",
-        );
+      if (token !== epoch) return;
+      if (err instanceof PassphraseRequiredError) {
+        $("status").textContent = "Unlock match";
+        $("send").innerHTML =
+          `<form id="passUnlockForm" class="turn-card group-list" style="margin-top:8px"><label class="turn-field" for="passUnlockInput"><span>Sync passphrase required</span><input id="passUnlockInput" type="password" placeholder="Enter sync passphrase" autocomplete="off"></label><div class="turn-actions"><button type="submit">Unlock match</button></div></form>`;
+        fail(err.message);
+        $<HTMLFormElement>("passUnlockForm").onsubmit = (e) => {
+          e.preventDefault();
+          const pass = $<HTMLInputElement>("passUnlockInput").value;
+          mailV2(fragment, enter, pass);
+        };
+        return;
       }
+      fail(
+        err instanceof Error
+          ? err.message
+          : "Cannot open this turn. Check the link and browser.",
+      );
     });
 }

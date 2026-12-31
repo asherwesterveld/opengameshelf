@@ -26,6 +26,7 @@ import {
   createMatch,
   detectInAppBrowser,
   openEnvelope,
+  PassphraseRequiredError,
   peekEnvelopeMeta,
 } from "./crypto/envelope";
 import { carJamEntry, initNativeLinks, native } from "./platform";
@@ -305,10 +306,10 @@ function table(
   draw(log, next);
 }
 
-function tableV2(id: string, fragment?: string) {
+function tableV2(id: string, fragment?: string, passphraseOverride?: string) {
   enter(id);
   const token = bumpEpoch();
-  panel(id, "By message · v2 encrypted");
+  panel(id, "By message · encrypted");
   const r = createRoot($("panel"));
   setRoot(r);
   if (detectInAppBrowser()) {
@@ -364,7 +365,7 @@ function tableV2(id: string, fragment?: string) {
     return;
   }
 
-  openEnvelope<{ log: string; seats: number }>(fragment)
+  openEnvelope<{ log: string; seats: number }>(fragment, passphraseOverride)
     .then((opened) => {
       if (token !== epoch) return;
       const log = opened.publicState.log;
@@ -388,7 +389,7 @@ function tableV2(id: string, fragment?: string) {
               link(nextFrag),
               match(id, history, 2).done
                 ? "Share final result"
-                : "Send this v2 turn link",
+                : "Send this turn link",
             );
           }
         } catch (err) {
@@ -403,13 +404,23 @@ function tableV2(id: string, fragment?: string) {
       });
     })
     .catch((err) => {
-      if (token === epoch) {
-        fail(
-          err instanceof Error
-            ? err.message
-            : "Cannot open this turn. Check the link and browser.",
-        );
+      if (token !== epoch) return;
+      if (err instanceof PassphraseRequiredError) {
+        $("send").innerHTML =
+          `<form id="passUnlockForm" class="turn-card group-list" style="margin-top:8px"><label class="turn-field" for="passUnlockInput"><span>Sync passphrase required</span><input id="passUnlockInput" type="password" placeholder="Enter sync passphrase" autocomplete="off"></label><div class="turn-actions"><button type="submit">Unlock match</button></div></form>`;
+        fail(err.message);
+        $<HTMLFormElement>("passUnlockForm").onsubmit = (e) => {
+          e.preventDefault();
+          const pass = $<HTMLInputElement>("passUnlockInput").value;
+          tableV2(id, fragment, pass);
+        };
+        return;
       }
+      fail(
+        err instanceof Error
+          ? err.message
+          : "Cannot open this turn. Check the link and browser.",
+      );
     });
 }
 
@@ -671,7 +682,7 @@ function route() {
       return fail("Invalid live invitation. Ask for a new one.");
     }
   }
-  if (f.startsWith("e2.")) {
+  if (f.startsWith("e3_") || f.startsWith("e2.")) {
     try {
       const meta = peekEnvelopeMeta(f);
       if (meta.game === "salvo") return salvo("mail", { fragment: f });
