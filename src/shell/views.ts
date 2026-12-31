@@ -4,6 +4,7 @@ import { parked, slot as carJamSlot } from "../carjam/parking";
 import { carJamEntry, native } from "../platform";
 import { openSheet } from "../paper";
 import { OGS_COMPACT_LOCKUP_SVG, OGS_LOCKUP_SVG } from "../brand";
+import { openQrScanner } from "./qr";
 import { $, saves } from "../shelf/dom";
 import { streak } from "../shelf/solo";
 import {
@@ -439,17 +440,29 @@ function renderCompactCard(
 
 export function openJoinSheet(cb: ShellCallbacks) {
   const sheet = $("joinSheet");
-  sheet.innerHTML = `<div class="sheet-handle"></div><div class="sheet-head"><h2>Join a game</h2></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">Paste an invite or encrypted move link from a friend.</p><div class="sheet-field"><input id="joinLinkInput" type="text" placeholder="https://opengameshelf.org/...#e2..." autocomplete="off"></div><button type="button" id="joinOpenBtn" class="cta-gold">Open match</button>`;
+  sheet.innerHTML = `<div class="sheet-handle"></div><div class="sheet-head"><h2>Join a game</h2></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">Paste an invite link or scan a friend’s QR code.</p><div class="sheet-field"><input id="joinLinkInput" type="text" placeholder="https://opengameshelf.org/...#live=..." autocomplete="off"></div><div class="launch-modes"><button type="button" id="joinOpenBtn" class="cta-gold">Open match</button><button type="button" id="joinScanBtn" class="launch-mode-btn secondary"><span>Scan QR code</span><span aria-hidden="true">⊞</span></button></div>`;
   openModalSheet("joinSheet");
-  $("joinOpenBtn").onclick = () => {
-    const raw = $<HTMLInputElement>("joinLinkInput").value.trim();
-    const fragment = raw.split("#").pop() || "";
+  const openRaw = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed.includes("carjam") && trimmed.includes("code=")) {
+      closeAllSheets();
+      const idx = trimmed.indexOf("?");
+      location.href = carJamEntry() + (idx >= 0 ? trimmed.slice(idx) : "");
+      return;
+    }
+    const fragment = trimmed.split("#").pop() || "";
     if (!/^(?:[dgt]1\.|e2\.|join[._]|live=)[A-Za-z0-9._-]+$/.test(fragment)) {
       showToast("Paste a complete game link first");
       return;
     }
     closeAllSheets();
     cb.openJoinFragment(fragment);
+  };
+  $("joinOpenBtn").onclick = () =>
+    openRaw($<HTMLInputElement>("joinLinkInput").value);
+  $("joinScanBtn").onclick = () => {
+    closeAllSheets();
+    openQrScanner(openRaw);
   };
 }
 

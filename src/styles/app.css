@@ -688,6 +688,132 @@ body.in-game .play > p:first-of-type {
   text-align: center;
 }
 
+.live-qr-box {
+  width: 184px;
+  height: 184px;
+  margin: 2px auto;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--bg-base);
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  place-items: center;
+}
+
+.live-qr-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Reusable Privacy Veil (Pass & play hidden info) */
+.privacy-veil {
+  margin: 16px auto;
+  padding: 28px 20px;
+  border-radius: 18px;
+  background: var(--bg-surface);
+  border: 1px dashed rgba(242, 196, 90, 0.45);
+  text-align: center;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+}
+
+.privacy-veil-seal {
+  font-size: 32px;
+  line-height: 1;
+  color: var(--accent-gold);
+}
+
+.privacy-veil-title {
+  margin: 0;
+  font: 600 20px/1.2 'Fraunces', Georgia, serif;
+  color: var(--text-primary);
+}
+
+.privacy-veil-sub {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.privacy-veil-detail p {
+  margin: 4px 0;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.privacy-veil-btn {
+  width: 100%;
+  max-width: 240px;
+  margin-top: 6px;
+}
+
+/* Universal QR Scanner Overlay */
+.qr-scanner-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.85);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.qr-scanner-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+
+.qr-scanner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.qr-scanner-head h3 {
+  margin: 0;
+  font: 600 18px 'Fraunces', Georgia, serif;
+}
+
+.qr-video-wrap {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #000;
+}
+
+.qr-video-wrap video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.qr-frame {
+  position: absolute;
+  inset: 14%;
+  border: 2px solid var(--accent-gold);
+  border-radius: 16px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.qr-scan-msg {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 body.in-game #bottomNav {
   display: none !important;
 }

@@ -9,6 +9,7 @@ import {
 } from "../crypto/envelope";
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
+import { PrivacyVeil } from "../components/PrivacyVeil";
 import type { LiveTransport } from "../transport/types";
 
 type Props = {
@@ -432,22 +433,11 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
                       : `Player ${state.player + 1} · reveal locked bid`}
                   </button>
                 ) : local && !ready ? (
-                  <div className="duel-curtain">
-                    <span aria-hidden="true" className="duel-seal">
-                      ◇
-                    </span>
-                    <p role="status">
-                      Pass to Player {state.player + 1}. Other player, look
-                      away.
-                    </p>
-                    <button
-                      id="ready"
-                      disabled={busy}
-                      onClick={() => setReady(true)}
-                    >
-                      I’m Player {state.player + 1} · ready
-                    </button>
-                  </div>
+                  <PrivacyVeil
+                    playerNumber={state.player + 1}
+                    buttonId="ready"
+                    onReady={() => setReady(true)}
+                  />
                 ) : (
                   <>
                     <p>Player {state.player + 1} · tap to lock your bid</p>

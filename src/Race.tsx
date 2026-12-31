@@ -255,11 +255,6 @@ export function Race({
         })}
       </svg>
       <div className="race-controls">
-        {play && (
-          <button id="roll" onClick={play}>
-            Roll die
-          </button>
-        )}
         {trip ? (
           <button
             className="last-roll"
@@ -299,6 +294,13 @@ export function Race({
           </p>
         ))}
       </details>
+      {play && (
+        <div className="game-action-bar">
+          <button id="roll" className="cta-primary" onClick={play}>
+            Roll die
+          </button>
+        </div>
+      )}
     </div>
   );
 }
