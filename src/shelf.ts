@@ -16,7 +16,7 @@ import {
 } from "./shell/views";
 import Games from "./expansion/Games";
 import Duel from "./duel/Duel";
-import Salvo from "./duel/Salvo";
+import Salvo from "./duel/SalvoGame";
 import { Table } from "./App";
 import { RuleTable } from "./RuleTable";
 import { play as match, rules, daily } from "./engine/play";
