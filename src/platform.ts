@@ -16,9 +16,14 @@ export const native =
   typeof window !== "undefined" &&
   Boolean((window as CapacitorWindow).Capacitor?.isNativePlatform?.());
 
+export function carJamEntry(isNative = native): string {
+  return isNative ? "/carjam.html" : "/carjam/";
+}
+
 export function shareBase(isNative = native, href = location.href) {
   if (!isNative) return href.split("#")[0];
   const path = new URL(href).pathname;
+  if (path === "/carjam.html") return "https://opengameshelf.org/carjam/";
   return "https://opengameshelf.org" + (path === "/index.html" ? "/" : path);
 }
 

@@ -18,7 +18,7 @@ import {
   openEnvelope,
   peekEnvelopeMeta,
 } from "./crypto/envelope";
-import { initNativeLinks, native } from "./platform";
+import { carJamEntry, initNativeLinks, native } from "./platform";
 import {
   $,
   bumpEpoch,
@@ -468,7 +468,7 @@ function progress() {
       row.className = "row";
       const btn = document.createElement("a");
       btn.id = "resume-carjam";
-      btn.href = "/carjam/?code=" + encodeURIComponent(saved.code);
+      btn.href = carJamEntry() + "?code=" + encodeURIComponent(saved.code);
       btn.textContent = saved.log
         ? `Resume Car Jam · ${saved.log.length / 2} ${saved.log.length === 2 ? "move" : "moves"}`
         : "Resume Car Jam · solution viewed";
@@ -523,7 +523,7 @@ function shelf() {
       )
       .join(
         "",
-      )}</div><article class="car row"><div><small>Solo · Puzzle studio</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="${location.protocol === "file:" ? "https://opengameshelf.org/carjam/" : "/carjam/"}">Open Car Jam →</a>${location.protocol === "file:" ? "" : '<a class="alt" href="/carjam/?mode=print">Print studio</a>'}</article>`,
+      )}</div><article class="car row"><div><small>Solo · Puzzle studio</small><h2>Car Jam</h2>Slide cars, solve puzzles or print a deck.</div><a href="${location.protocol === "file:" ? "https://opengameshelf.org/carjam/" : carJamEntry()}">Open Car Jam →</a>${location.protocol === "file:" ? "" : `<a class="alt" href="${carJamEntry()}?mode=print">Print studio</a>`}</article>`,
   );
   $("duel").onclick = () => duel("local");
   $("duelMail").onclick = () => duel("mail", { fragment: "" });
@@ -622,6 +622,10 @@ function route() {
   const f = location.hash.slice(1);
   const id = gameAt(location.pathname);
   if (!f && id) {
+    if (id === "car" && native) {
+      location.replace("/carjam.html" + location.search + location.hash);
+      return;
+    }
     if (id === "solo") return solo(1, undefined, enter);
     if (id === "triplet") return localTriplet("", enter);
     if (id === "duel") return duel("local");

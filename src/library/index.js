@@ -1,6 +1,6 @@
 import { paths } from '../pages';
 import { rules, available, modes } from '../engine/play';
-import { native } from '../platform';
+import { native, carJamEntry } from '../platform';
 import { cardArt, heroArt } from './art.js';
 import './library.css';
 
@@ -54,7 +54,7 @@ function decorateCard(card, key, details, number) {
   if (primary?.parentElement !== card) primary?.parentElement.classList.add('library-actions');
   const id=({'car-jam':'car','green-light':'solo','tide-vault':'duel'})[key]||key;
   if(title && location.protocol!=='file:'){
-    const a=element('a','game-url',label);a.href='/'+paths[id]+'/';title.replaceChildren(a);
+    const a=element('a','game-url',label);a.href=id==='car'?carJamEntry():'/'+paths[id]+'/';title.replaceChildren(a);
   }
   return { card, action, key, label, category, seats, searchText: card.textContent.toLowerCase()+(id==='dice'?' yahtzee':'') };
 }
