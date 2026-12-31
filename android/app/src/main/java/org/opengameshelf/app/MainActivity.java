@@ -1,9 +1,12 @@
 package org.opengameshelf.app;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -22,5 +25,31 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+        forwardDeepLink(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        forwardDeepLink(intent);
+    }
+
+    private void forwardDeepLink(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())) {
+            return;
+        }
+        Uri data = intent.getData();
+        if (data == null || !"https".equals(data.getScheme()) || !"opengameshelf.org".equals(data.getHost())) {
+            return;
+        }
+        String quoted = JSONObject.quote(data.toString());
+        String js = "window.__ogsPendingUrl=" + quoted
+            + ";window.dispatchEvent(new CustomEvent('ogs-open-url',{detail:" + quoted + "}));";
+        WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+        if (webView != null) {
+            webView.post(() -> webView.evaluateJavascript(js, null));
+            webView.postDelayed(() -> webView.evaluateJavascript(js, null), 700);
+        }
     }
 }

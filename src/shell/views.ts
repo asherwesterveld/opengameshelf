@@ -410,8 +410,7 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
   };
   const modesHtml = g.launchModes
     .map((m, idx) => {
-      const disabled = native && g.id === "duel" && m === "mail";
-      return `<button type="button" class="launch-mode-btn${idx === 0 ? "" : " secondary"}" data-launch-mode="${m}"${disabled ? " disabled" : ""}><span>${disabled ? "By message (browser)" : modeLabel[m]}</span><span aria-hidden="true">›</span></button>`;
+      return `<button type="button" class="launch-mode-btn${idx === 0 ? "" : " secondary"}" data-launch-mode="${m}"><span>${modeLabel[m]}</span><span aria-hidden="true">›</span></button>`;
     })
     .join("");
   const printHtml = g.printable

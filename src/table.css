@@ -285,6 +285,7 @@
 
 /* High Five placeholder slots & roll pips */
 .die-slot {
+  flex: 1;
   display: grid;
   place-items: center;
   min-height: 70px;

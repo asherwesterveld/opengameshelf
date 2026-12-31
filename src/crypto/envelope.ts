@@ -1,4 +1,5 @@
 import { decodeUtf8, enc, pack, random, unpack } from "./legacy";
+import { native } from "../platform";
 
 export type EnvelopeMeta = {
   v: 2;
@@ -487,11 +488,11 @@ export async function advanceEnvelope<Pub, Priv>(
   return { fragment };
 }
 
-export function detectInAppBrowser(
-  ua = typeof navigator !== "undefined" ? navigator.userAgent : "",
-): boolean {
+export function detectInAppBrowser(ua?: string): boolean {
+  if (ua === undefined && native) return false;
+  const target = ua ?? (typeof navigator !== "undefined" ? navigator.userAgent : "");
   return /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Snapchat|TikTok|Bytedance|; wv\)/i.test(
-    ua,
+    target,
   );
 }
 
