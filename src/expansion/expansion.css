@@ -79,6 +79,22 @@
 }
 .ogs-expansion .ex-score strong, .ogs-expansion .ex-quota strong { color: var(--ex-ink); }
 .ogs-expansion .ex-quota span[data-met=true] { color: var(--ex-aqua); border-color: var(--ex-aqua); }
+.ogs-expansion .ex-quota span[data-error=true] { color: var(--ex-red); border-color: var(--ex-red); background: #fb89791a; }
+.ogs-expansion .ex-leg-dots { display: flex; justify-content: center; gap: 6px; margin: -4px 0 12px; }
+.ogs-expansion .ex-leg-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--ex-edge);
+  background: var(--ex-dark);
+  color: var(--ex-muted);
+  font: 700 12px ui-monospace, monospace;
+}
+.ogs-expansion .ex-leg-dot.current { border-color: var(--ex-gold); color: var(--ex-gold); }
+.ogs-expansion .ex-leg-dot.escape { border-color: var(--ex-aqua); color: var(--ex-aqua); background: #8ec07c22; }
+.ogs-expansion .ex-leg-dot.hit { border-color: var(--ex-red); color: var(--ex-red); background: #fb897926; }
 .ogs-expansion .ex-curtain, .ogs-expansion .ex-result {
   margin: 17px 0;
   padding: 17px 12px;

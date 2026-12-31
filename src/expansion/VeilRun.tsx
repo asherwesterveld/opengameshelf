@@ -46,8 +46,9 @@ function PlanRoute({ seat, commit }: { seat: Player; commit: (route: Route, sign
     <h3>{player(seat)} · plan your route</h3>
     <p>Tap one lane per gate, working left to right. Stay in your lane or move one lane over.</p>
     <VeilBoard route={GATES.map((i) => path[i] ?? null)} signal={signal}
-      enabled={(i, lane) => i === path.length && (i === 0 || Math.abs(lane - path[i - 1]) <= 1)} pick={(_, lane) => setPath([...path, lane])} />
-    <p role="status">{complete ? 'Pick one gate to light. The Watcher sees your lane there, but can’t trap that gate.' : `Choose a lane in gate ${path.length + 1}.`}</p>
+      enabled={(i, lane) => complete ? path[i] === lane : i === path.length && (i === 0 || Math.abs(lane - path[i - 1]) <= 1)}
+      pick={(i, lane) => { if (complete) setGate(i); else setPath([...path, lane]); }} />
+    <p role="status">{complete ? 'Pick one gate to light (tap it on the board or below). The Watcher sees your lane there, but can’t trap that gate.' : `Choose a lane in gate ${path.length + 1}.`}</p>
     {complete && <div className="ex-actions ex-gate-actions" aria-label="Signal gate">
       {GATES.map((gate) => <button type="button" key={gate} aria-label={`Light gate ${gate + 1}`} aria-pressed={signal?.gate === gate} onClick={() => setGate(gate)}>{gate + 1}</button>)}
     </div>}
@@ -77,6 +78,7 @@ function PlanTraps({ seat, signal, commit }: { seat: Player; signal: Signal; com
 export default function VeilRun({ finish, replay }: { finish: () => void; replay: () => void }) {
   const [state, setState] = useState(newVeil);
   const [ready, setReady] = useState(false);
+  const [history, setHistory] = useState<("escape" | "hit")[]>([]);
   const curtain = useRef<HTMLHeadingElement>(null);
   const focusNext = useRef(false);
   const watch = otherPlayer(state.runner);
@@ -88,6 +90,11 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
     <details className="ex-rules"><summary>How to play</summary><p>Play six legs, swapping Runner and Watcher each time. The Runner secretly crosses four gates and lights one gate to give a truthful signal. The Watcher sees only the signal and traps two other gates. An escape earns the Runner 2 points; any hit earns the Watcher 1 point. High score wins; equal scores draw.</p></details>
     <div className="ex-score" aria-label="Match score">
       <span>P1 <strong>{state.scores[0]}</strong></span><span>Leg {state.leg + 1}/{VEIL_LEGS}</span><span>P2 <strong>{state.scores[1]}</strong></span>
+    </div>
+    <div className="ex-leg-dots" aria-label="Leg outcomes">
+      {Array.from({ length: VEIL_LEGS }, (_, k) => (
+        <span key={k} className={`ex-leg-dot${history[k] ? " " + history[k] : k === state.leg && state.phase !== 'finished' ? " current" : ""}`} title={`Leg ${k + 1}${history[k] ? ": " + history[k] : ""}`}>{history[k] === "escape" ? "◆" : history[k] === "hit" ? "×" : k + 1}</span>
+      ))}
     </div>
     {handoff ? <div className="ex-curtain">
       <span aria-hidden="true" className="ex-seal">◇</span>
@@ -102,6 +109,7 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
       <p role="status">Both players can look. {state.caught ? `${player(watch)} scores 1.` : `${player(state.runner)} scores 2.`} ◆ Route · × Trap · ◎ Signal</p>
       <VeilBoard route={state.route} traps={state.traps} signal={state.signal} />
       <button type="button" className="ex-primary" onClick={() => {
+        setHistory((prev) => [...prev, state.caught ? "hit" : "escape"]);
         const next = advanceVeil(state);
         focusNext.current = next.phase === 'plan';
         setReady(false); setState(next);

@@ -77,39 +77,59 @@ export function Table({
           {active && (
             <>
               <div className="dice" aria-label="Hold dice between rolls">
-                {dice.map((v, i) => (
-                  <button
-                    key={i}
-                    id={"die" + i}
-                    aria-label={`Die ${i + 1}: ${v}, ${held[i] ? "release" : "hold"}`}
-                    aria-pressed={!!held[i]}
-                    className={held[i] ? "" : "alt"}
-                    onClick={() => {
-                      const next = [...held];
-                      next[i] = !next[i];
-                      setHeld(next);
-                      onHand?.({ held: next, dice, rolls });
-                    }}
-                  >
-                    <Die n={v} />
-                    <span>{held[i] ? "Held" : "Hold"}</span>
-                  </button>
-                ))}
+                {dice.length === 0
+                  ? Array.from({ length: 5 }, (_, i) => (
+                      <div key={i} className="die-slot" aria-hidden="true">
+                        <span>?</span>
+                      </div>
+                    ))
+                  : dice.map((v, i) => (
+                      <button
+                        key={i}
+                        id={"die" + i}
+                        aria-label={`Die ${i + 1}: ${v}, ${held[i] ? "release" : "hold"}`}
+                        aria-pressed={!!held[i]}
+                        className={held[i] ? "" : "alt"}
+                        onClick={() => {
+                          const next = [...held];
+                          next[i] = !next[i];
+                          setHeld(next);
+                          onHand?.({ held: next, dice, rolls });
+                        }}
+                      >
+                        <Die n={v} />
+                        <span>{held[i] ? "Held" : "Hold"}</span>
+                      </button>
+                    ))}
               </div>
-              <button
-                id="roll"
-                disabled={rolls === 3}
-                onClick={() => {
-                  const nextDice = Array.from({ length: 5 }, (_, i) =>
-                    held[i] ? dice[i] : roll(),
-                  );
-                  setDice(nextDice);
-                  onHand?.({ dice: nextDice, held, rolls: rolls + 1 });
-                  setRolls(rolls + 1);
-                }}
-              >
-                {rolls ? `Reroll · ${3 - rolls} left` : "Roll five"}
-              </button>
+              <div className="roll-row">
+                <button
+                  id="roll"
+                  disabled={rolls === 3}
+                  onClick={() => {
+                    const nextDice = Array.from({ length: 5 }, (_, i) =>
+                      held[i] ? dice[i] : roll(),
+                    );
+                    setDice(nextDice);
+                    onHand?.({ dice: nextDice, held, rolls: rolls + 1 });
+                    setRolls(rolls + 1);
+                  }}
+                >
+                  {rolls ? `Reroll · ${3 - rolls} left` : "Roll five"}
+                </button>
+                <span
+                  className="roll-pips"
+                  aria-label={`${3 - rolls} rolls remaining`}
+                >
+                  {[0, 1, 2].map((k) => (
+                    <i
+                      key={k}
+                      aria-hidden="true"
+                      className={k < 3 - rolls ? "on" : ""}
+                    />
+                  ))}
+                </span>
+              </div>
             </>
           )}
           <div
