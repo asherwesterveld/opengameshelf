@@ -440,7 +440,8 @@ function renderCompactCard(
 
 export function openJoinSheet(cb: ShellCallbacks) {
   const sheet = $("joinSheet");
-  sheet.innerHTML = `<div class="sheet-handle"></div><div class="sheet-head"><h2>Join a game</h2></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">Paste an invite link or scan a friend’s QR code.</p><div class="sheet-field"><input id="joinLinkInput" type="text" placeholder="https://opengameshelf.org/...#live=..." autocomplete="off"></div><div class="launch-modes"><button type="button" id="joinOpenBtn" class="cta-gold">Open match</button><button type="button" id="joinScanBtn" class="launch-mode-btn secondary"><span>Scan QR code</span><span aria-hidden="true">⊞</span></button></div>`;
+  sheet.innerHTML = `<div class="sheet-handle"></div><div class="sheet-head"><h2>Join a game</h2><button type="button" class="sheet-close-btn" aria-label="Close">×</button></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">Paste an invite link or scan a friend’s QR code.</p><div class="sheet-field"><input id="joinLinkInput" type="text" placeholder="https://opengameshelf.org/...#live=..." autocomplete="off"></div><div class="launch-modes"><button type="button" id="joinOpenBtn" class="cta-gold">Open match</button><button type="button" id="joinScanBtn" class="launch-mode-btn secondary"><span>Scan QR code</span><span aria-hidden="true">⊞</span></button></div>`;
+  sheet.querySelector<HTMLButtonElement>(".sheet-close-btn")!.onclick = closeAllSheets;
   openModalSheet("joinSheet");
   const openRaw = (raw: string) => {
     const trimmed = raw.trim();
@@ -498,7 +499,8 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
   const printHtml = g.printable
     ? `<button type="button" id="launchPrintBtn" class="launch-mode-btn secondary"><span>${g.id === "car" ? "Print studio" : "Print"}</span><span aria-hidden="true">⎙</span></button>`
     : "";
-  sheet.innerHTML = `<div class="sheet-handle"></div><div class="ogs-card-art" data-palette="${g.palette}" style="border-radius:14px;margin-bottom:14px;border:1px solid var(--border-subtle)">${cardArt(g.artKey)}<button type="button" id="launchFavBtn" class="launch-fav-btn" aria-pressed="${favSet.has(g.id)}" aria-label="Toggle favorite">${favSet.has(g.id) ? "★" : "☆"}</button></div><div class="sheet-head" style="margin-bottom:6px"><h2>${g.title}</h2><span style="font-size:12px;color:var(--text-secondary)">${g.playersLabel} · ${g.category}</span></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">${g.desc}</p>${seatHtml}<div class="launch-modes">${modesHtml}${printHtml}</div>`;
+  sheet.innerHTML = `<div class="sheet-handle"></div><div class="ogs-card-art" data-palette="${g.palette}" style="border-radius:14px;margin-bottom:14px;border:1px solid var(--border-subtle)">${cardArt(g.artKey)}<button type="button" id="launchFavBtn" class="launch-fav-btn" aria-pressed="${favSet.has(g.id)}" aria-label="Toggle favorite">${favSet.has(g.id) ? "★" : "☆"}</button><button type="button" class="sheet-close-btn sheet-close-overlay" aria-label="Close">×</button></div><div class="sheet-head" style="margin-bottom:6px"><h2>${g.title}</h2><span style="font-size:12px;color:var(--text-secondary)">${g.playersLabel} · ${g.category}</span></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">${g.desc}</p>${seatHtml}<div class="launch-modes">${modesHtml}${printHtml}</div>`;
+  sheet.querySelector<HTMLButtonElement>(".sheet-close-btn")!.onclick = closeAllSheets;
   openModalSheet("launchSheet");
 
   $("launchFavBtn").onclick = () => {
@@ -765,7 +767,7 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
     <div class="shelf-hero">
       <div>
         <small>Open Game Shelf / The collection</small>
-        <h1>Game Library</h1>
+        <h1>Game Shelf</h1>
         <p>Solve a puzzle on your own or bring a friend to the table. Pick a game and start playing.</p>
       </div>
       <div class="shelf-hero-art">${heroArt()}</div>
@@ -928,7 +930,7 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-val">${totalFinishes}</div><div class="stat-label">Finishes</div></div>
       <div class="stat-card"><div class="stat-val" style="color:var(--text-primary)">${curStreak}</div><div class="stat-label">Streak</div></div>
-      <div class="stat-card"><div class="stat-val" style="color:var(--accent-olive)">${bestGreen ?? "—"}</div><div class="stat-label">Best Green</div></div>
+      <div class="stat-card"><div class="stat-val" style="color:var(--accent-olive)">${bestGreen ?? "—"}</div><div class="stat-label">Best Green Light</div></div>
     </div>
     <section>
       <div class="section-head"><h2>Recorded Finishes</h2></div>
@@ -958,7 +960,7 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
       <div class="group-list">
         <div class="group-row"><span>Open Game Shelf</span><small>v1.0.0</small></div>
         <div class="group-row"><span>License</span><small>GPL-3.0-or-later</small></div>
-        <div class="group-row"><span>Website</span><small>opengameshelf.org</small></div>
+        <a class="group-row" href="https://opengameshelf.org" target="_blank" rel="noopener noreferrer"><span>Website</span><small>opengameshelf.org ↗</small></a>
       </div>
     </section>
   `;
