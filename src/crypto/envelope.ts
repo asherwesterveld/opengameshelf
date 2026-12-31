@@ -144,6 +144,12 @@ async function generateDhPair() {
   };
 }
 
+function cleanJwk(jwk: JsonWebKey): JsonWebKey {
+  const out: JsonWebKey = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
+  if (jwk.d) out.d = jwk.d;
+  return out;
+}
+
 async function deriveSessionKey(
   myDhPriv: JsonWebKey,
   peerDhPub: JsonWebKey,
@@ -151,14 +157,14 @@ async function deriveSessionKey(
 ): Promise<CryptoKey> {
   const priv = await crypto.subtle.importKey(
     "jwk",
-    myDhPriv,
+    cleanJwk(myDhPriv),
     { name: "ECDH", namedCurve: "P-256" },
     false,
     ["deriveBits"],
   );
   const pub = await crypto.subtle.importKey(
     "jwk",
-    peerDhPub,
+    cleanJwk(peerDhPub),
     { name: "ECDH", namedCurve: "P-256" },
     false,
     [],
@@ -191,7 +197,7 @@ async function signBody(
 ): Promise<string> {
   const key = await crypto.subtle.importKey(
     "jwk",
-    privJwk,
+    cleanJwk(privJwk),
     { name: "ECDSA", namedCurve: "P-256" },
     false,
     ["sign"],
@@ -207,7 +213,7 @@ async function signBody(
 async function verifyBody(env: EnvelopePayload): Promise<boolean> {
   const key = await crypto.subtle.importKey(
     "jwk",
-    env.meta.pubSign,
+    cleanJwk(env.meta.pubSign),
     { name: "ECDSA", namedCurve: "P-256" },
     false,
     ["verify"],

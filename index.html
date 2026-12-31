@@ -14,11 +14,24 @@
     <title>Open Game Shelf</title>
   </head>
   <body>
-    <main>
-      <div id="gameBar" class="game-bar">
-        <button id="home" type="button" aria-label="Back to Library">‹ Library</button>
-        <button id="paper" type="button" class="alt" hidden>Print</button>
+    <header class="app-header">
+      <button id="desktopHome" type="button" aria-label="Open Game Shelf"></button>
+      <nav id="desktopTabs" class="desktop-tabs" aria-label="Primary navigation">
+        <button type="button" class="desktop-tab" data-tab="library" aria-current="page">Library</button>
+        <button type="button" class="desktop-tab" data-tab="shelf">Shelf</button>
+        <button type="button" class="desktop-tab" data-tab="you">You</button>
+      </nav>
+      <button id="paper" type="button" class="alt" hidden>Print</button>
+    </header>
+    <header id="gameTopStrip" class="game-top-strip">
+      <button id="home" type="button" class="strip-icon-btn" aria-label="Back to Library">‹</button>
+      <span id="gameStripTitle" class="strip-title"></span>
+      <div class="strip-actions">
+        <button id="rulesBtn" type="button" class="strip-icon-btn" aria-label="How to play">?</button>
+        <button id="overflowBtn" type="button" class="strip-icon-btn" aria-label="Game options">⋯</button>
       </div>
+    </header>
+    <main>
       <div id="view"></div>
       <p role="alert" id="err"></p>
     </main>
@@ -51,6 +64,8 @@
     <div id="filterSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Filters"></div>
     <div id="launchSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Launch game"></div>
     <div id="joinSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Join a game"></div>
+    <div id="rulesSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="How to play"></div>
+    <div id="overflowSheet" class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Game options"></div>
     <div id="appToast" class="app-toast" role="status" aria-live="polite">
       <span id="toastMsg"></span>
       <button id="toastUndo" type="button" hidden>Undo</button>

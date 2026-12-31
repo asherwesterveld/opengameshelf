@@ -3,6 +3,7 @@ import { available, daily, modes } from "../engine/play";
 import { parked, slot as carJamSlot } from "../carjam/parking";
 import { carJamEntry, native } from "../platform";
 import { openSheet } from "../paper";
+import { OGS_COMPACT_LOCKUP_SVG, OGS_LOCKUP_SVG } from "../brand";
 import { $, saves } from "../shelf/dom";
 import { streak } from "../shelf/solo";
 import {
@@ -326,9 +327,67 @@ export function showToast(
 
 export function closeAllSheets() {
   $("sheetBackdrop").classList.remove("open");
-  for (const id of ["filterSheet", "launchSheet", "joinSheet"]) {
+  for (const id of [
+    "filterSheet",
+    "launchSheet",
+    "joinSheet",
+    "rulesSheet",
+    "overflowSheet",
+  ]) {
     document.getElementById(id)?.classList.remove("open");
   }
+}
+
+export function openRulesSheet(title: string, rulesText: string) {
+  const sheet = $("rulesSheet");
+  sheet.innerHTML = `<div class="sheet-handle"></div><div class="sheet-head"><h2>${title}</h2><button type="button" id="rulesCloseBtn" class="link-gold">Done</button></div><p style="margin:0;color:var(--text-secondary);font-size:14px;line-height:1.5">${rulesText}</p>`;
+  openModalSheet("rulesSheet");
+  $("rulesCloseBtn").onclick = closeAllSheets;
+}
+
+export function openOverflowSheet(opts: {
+  title: string;
+  printable?: boolean;
+  onNewGame?: () => void;
+  onPrint?: () => void;
+  onBack: () => void;
+}) {
+  const sheet = $("overflowSheet");
+  const rows: string[] = [];
+  if (opts.onNewGame) {
+    rows.push(
+      `<button type="button" id="ovNewGame" class="launch-mode-btn secondary"><span>New game</span><span aria-hidden="true">↻</span></button>`,
+    );
+  }
+  if (opts.printable && opts.onPrint) {
+    rows.push(
+      `<button type="button" id="ovPrint" class="launch-mode-btn secondary"><span>Print</span><span aria-hidden="true">⎙</span></button>`,
+    );
+  }
+  rows.push(
+    `<button type="button" id="ovBack" class="launch-mode-btn secondary"><span>Back to shelf</span><span aria-hidden="true">‹</span></button>`,
+  );
+  sheet.innerHTML = `<div class="sheet-handle"></div><div class="sheet-head"><h2>${opts.title}</h2><button type="button" id="ovCloseBtn" class="link-gold">Done</button></div><div class="launch-modes">${rows.join("")}</div>`;
+  openModalSheet("overflowSheet");
+  $("ovCloseBtn").onclick = closeAllSheets;
+  const newBtn = document.getElementById("ovNewGame");
+  if (newBtn && opts.onNewGame) {
+    newBtn.onclick = () => {
+      closeAllSheets();
+      opts.onNewGame!();
+    };
+  }
+  const printBtn = document.getElementById("ovPrint");
+  if (printBtn && opts.onPrint) {
+    printBtn.onclick = () => {
+      closeAllSheets();
+      opts.onPrint!();
+    };
+  }
+  $("ovBack").onclick = () => {
+    closeAllSheets();
+    opts.onBack();
+  };
 }
 
 function openModalSheet(sheetId: string) {
@@ -594,13 +653,10 @@ export function renderLibraryTab(container: HTMLElement, cb: ShellCallbacks) {
   const wrap = document.createElement("div");
   wrap.className = "tab-view";
 
-  const joinSec = document.createElement("section");
-  joinSec.innerHTML = `<button type="button" id="libJoinBtn" class="join-card"><span class="join-card-body"><span class="join-card-title">Join a game</span><span class="join-card-meta">Paste an invite or encrypted turn link</span></span><span class="join-card-chevron" aria-hidden="true">›</span></button>`;
-  joinSec.querySelector<HTMLButtonElement>("#libJoinBtn")!.onclick = () => {
-    hapticTap();
-    openJoinSheet(cb);
-  };
-  wrap.append(joinSec);
+  const brandHead = document.createElement("div");
+  brandHead.className = "mobile-brand-head";
+  brandHead.innerHTML = `${OGS_LOCKUP_SVG}${OGS_COMPACT_LOCKUP_SVG}`;
+  wrap.append(brandHead);
 
   const savesSec = document.createElement("section");
   savesSec.innerHTML = `<div class="section-head"><h2>Continue Playing</h2><span class="count-pill">${saveItems.length}</span></div>`;
@@ -663,6 +719,14 @@ export function renderLibraryTab(container: HTMLElement, cb: ShellCallbacks) {
     wrap.append(cta);
   }
 
+  const joinSec = document.createElement("section");
+  joinSec.innerHTML = `<button type="button" id="libJoinBtn" class="join-card"><span class="join-card-body"><span class="join-card-title">Join a game</span><span class="join-card-meta">Paste an invite or encrypted turn link</span></span><span class="join-card-chevron" aria-hidden="true">›</span></button>`;
+  joinSec.querySelector<HTMLButtonElement>("#libJoinBtn")!.onclick = () => {
+    hapticTap();
+    openJoinSheet(cb);
+  };
+  wrap.append(joinSec);
+
   container.replaceChildren(wrap);
 }
 
@@ -688,10 +752,6 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
       </div>
       <div class="shelf-hero-art">${heroArt()}</div>
     </div>
-    <button type="button" id="dailyStrip" class="daily-strip">
-      <span class="daily-left"><span class="daily-star" aria-hidden="true">★</span><span>Daily · <strong>${dailyGame}</strong></span></span>
-      <span class="daily-right">${streakCount} streak ›</span>
-    </button>
     <div class="search-filter-row">
       <div class="search-wrap">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -702,6 +762,10 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
         ${sheetActive ? '<span class="filter-dot" aria-hidden="true"></span>' : ""}
       </button>
     </div>
+    <button type="button" id="dailyStrip" class="daily-strip">
+      <span class="daily-left"><span class="daily-star" aria-hidden="true">★</span><span>Daily · <strong>${dailyGame}</strong></span></span>
+      <span class="daily-right">${streakCount} streak ›</span>
+    </button>
     <div class="mode-pills-row" role="group" aria-label="Play type">
       ${Object.entries(modes)
         .map(
@@ -831,6 +895,7 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
   const wrap = document.createElement("div");
   wrap.className = "tab-view";
   wrap.innerHTML = `
+    <h1 class="mobile-page-title">You</h1>
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-val">${totalFinishes}</div><div class="stat-label">Finishes</div></div>
       <div class="stat-card"><div class="stat-val" style="color:var(--text-primary)">${curStreak}</div><div class="stat-label">Streak</div></div>

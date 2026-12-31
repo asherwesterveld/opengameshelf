@@ -2,8 +2,12 @@ import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import { paths, gameAt } from "./pages";
 import { openSheet } from "./paper";
+import { OGS_COMPACT_LOCKUP_SVG, OGS_LOCKUP_SVG } from "./brand";
 import {
+  GAME_LIST,
   closeAllSheets,
+  openOverflowSheet,
+  openRulesSheet,
   renderLibraryTab,
   renderShelfTab,
   renderYouTab,
@@ -103,8 +107,9 @@ function syncTabChrome(inGame: boolean) {
   const homeBtn = $("home");
   if (inGame) {
     const label = activeTab === "shelf" ? "Shelf" : "Library";
-    homeBtn.innerHTML = `<span aria-hidden="true">‹</span><span>${label}</span>`;
     homeBtn.setAttribute("aria-label", `Back to ${label}`);
+  } else {
+    delete document.body.dataset.gamePalette;
   }
   for (const el of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
     const active = el.dataset.tab === activeTab;
@@ -118,7 +123,23 @@ function enter(id: string, seed?: number) {
   closeAllSheets();
   syncTabChrome(true);
   const title = titles[id] || catalog[id][0];
+  const gameDef = GAME_LIST.find((g) => g.id === id);
+  const rulesCopy =
+    catalog[id]?.[1] ||
+    gameDef?.desc ||
+    "Play directly in your browser or by sharing encrypted links.";
   document.title = title + " · Open Game Shelf";
+  document.body.dataset.gamePalette = gameDef?.palette || "gold";
+  $("gameStripTitle").textContent = title;
+  $("rulesBtn").onclick = () => openRulesSheet(title, rulesCopy);
+  $("overflowBtn").onclick = () =>
+    openOverflowSheet({
+      title,
+      printable: gameDef?.printable ?? true,
+      onNewGame: () => shellCallbacks.launchGame(id, "local"),
+      onPrint: () => openSheet(id, title, seed),
+      onBack: home,
+    });
   const paperBtn = $("paper");
   paperBtn.hidden = false;
   paperBtn.onclick = () => openSheet(id, title, seed);
@@ -304,9 +325,13 @@ function tableV2(id: string, fragment?: string) {
               : "Send this v2 turn link",
           );
         }
-      } catch {
+      } catch (err) {
         if (token === epoch) {
-          fail("Encryption unavailable. Use HTTPS.");
+          fail(
+            err instanceof Error && err.message
+              ? `Could not encrypt move: ${err.message}`
+              : "Encryption unavailable. Use HTTPS.",
+          );
         }
       }
     });
@@ -340,9 +365,13 @@ function tableV2(id: string, fragment?: string) {
                 : "Send this v2 turn link",
             );
           }
-        } catch {
+        } catch (err) {
           if (token === epoch) {
-            fail("Could not encrypt move. Check browser storage.");
+            fail(
+              err instanceof Error && err.message
+                ? `Could not encrypt move: ${err.message}`
+                : "Could not encrypt move. Check browser storage.",
+            );
           }
         }
       });
@@ -374,6 +403,11 @@ function home() {
   shelf();
 }
 $("home").onclick = home;
+const desktopHome = document.getElementById("desktopHome");
+if (desktopHome) {
+  desktopHome.innerHTML = `${OGS_LOCKUP_SVG}${OGS_COMPACT_LOCKUP_SVG}`;
+  desktopHome.onclick = home;
+}
 
 const shellCallbacks: ShellCallbacks = {
   switchTab(tab) {

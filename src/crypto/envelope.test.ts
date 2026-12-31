@@ -136,6 +136,29 @@ describe("v2 encrypted envelope", () => {
     expect(() => peekEnvelopeMeta("t1.invalid")).toThrow();
     expect(() => peekEnvelopeMeta("e2.not-valid")).toThrow();
   });
+
+  it("imports JWKs with ext/key_ops metadata cleanly", async () => {
+    vi.stubGlobal("localStorage", storeA);
+    const created = await createMatch("dice", { log: "", seats: 2 }, {});
+
+    vi.stubGlobal("localStorage", storeB);
+    const opened = await openEnvelope<{ log: string }>(created.fragment);
+    expect(opened.isJoin).toBe(true);
+
+    // Simulate Chromium-exported JWK containing extra ext/key_ops fields in storage
+    const slotKey = "ogs:env:v2:" + opened.gameId;
+    const session = JSON.parse(storeB.getItem(slotKey)!);
+    session.dhPriv.ext = true;
+    session.dhPriv.key_ops = ["deriveBits"];
+    session.peerDhPub.ext = true;
+    session.peerDhPub.key_ops = ["deriveBits"];
+    session.signPriv.ext = true;
+    session.signPriv.key_ops = ["sign"];
+    storeB.setItem(slotKey, JSON.stringify(session));
+
+    const reply = await advanceEnvelope(opened.gameId, { log: "123456" }, {});
+    expect(reply.fragment.startsWith("e2.")).toBe(true);
+  });
 });
 
 describe("fairRng", () => {

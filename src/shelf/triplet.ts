@@ -171,9 +171,13 @@ export function mailV2(
         if (token === epoch) {
           output(link(created.fragment), "Send this v2 turn link");
         }
-      } catch {
+      } catch (err) {
         if (token === epoch) {
-          fail("Encryption failed. Use HTTPS or localhost.");
+          fail(
+            err instanceof Error && err.message
+              ? `Could not encrypt move: ${err.message}`
+              : "Encryption failed. Use HTTPS or localhost.",
+          );
         }
       }
     });
@@ -207,9 +211,13 @@ export function mailV2(
               done ? "Share final result" : "Send this v2 turn link",
             );
           }
-        } catch {
+        } catch (err) {
           if (token === epoch) {
-            fail("Could not encrypt move. Check browser storage.");
+            fail(
+              err instanceof Error && err.message
+                ? `Could not encrypt move: ${err.message}`
+                : "Could not encrypt move. Check browser storage.",
+            );
           }
         }
       });
