@@ -6,6 +6,7 @@ import {
   createMatch,
   detectInAppBrowser,
   openEnvelope,
+  PassphraseRequiredError,
 } from "../crypto/envelope";
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
@@ -68,7 +69,10 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
     [ready, setReady] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [gameId, setGameId] = useState("");
+    [gameId, setGameId] = useState(""),
+    [needsPass, setNeedsPass] = useState(false),
+    [passInput, setPassInput] = useState(""),
+    [unlockAttempt, setUnlockAttempt] = useState<string | undefined>(undefined);
   const [key, setKey] = useState(() => (legacyMail && !fragment ? random(32) : "")),
     [out, setOut] = useState(""),
     [shareStatus, setShareStatus] = useState("");
@@ -111,10 +115,12 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
       failed = false;
     if (v2Mail && fragment) {
       setBusy(true);
-      openEnvelope<{ log: Log }, { secret?: string }>(fragment)
+      setNeedsPass(false);
+      openEnvelope<{ log: Log }, { secret?: string }>(fragment, unlockAttempt)
         .then(async (opened) => {
           const replayed = await replay(opened.publicState.log);
           if (cancelled) return;
+          setError("");
           setGameId(opened.gameId);
           if (opened.privateState?.secret) {
             secrets.current[opened.seat] = opened.privateState.secret;
@@ -123,6 +129,9 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
         })
         .catch((err) => {
           if (!cancelled) {
+            if (err instanceof PassphraseRequiredError) {
+              setNeedsPass(true);
+            }
             setError(
               err instanceof Error
                 ? err.message
@@ -199,8 +208,7 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
       unsubTransport?.();
       if (channel) channel.onmessage = null;
     };
-  }, [live, channel, transport, host, fragment, v2Mail, update, resetLiveState]);
-
+  }, [live, channel, transport, host, fragment, v2Mail, update, resetLiveState, unlockAttempt]);
   async function unlock() {
     setBusy(true);
     setError("");
@@ -592,11 +600,37 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
           </label>
         </div>
       )}
-
       {error && (
         <p className="duel-error" role="alert">
           {error}
         </p>
+      )}
+      {needsPass && (
+        <form
+          className="turn-card group-list"
+          style={{ marginTop: 8, marginBottom: 12 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setUnlockAttempt(passInput);
+          }}
+        >
+          <label className="turn-field" htmlFor="duelSyncPass">
+            <span>Sync passphrase required</span>
+            <input
+              id="duelSyncPass"
+              type="password"
+              placeholder="Enter sync passphrase"
+              value={passInput}
+              onChange={(e) => setPassInput(e.target.value)}
+              autoComplete="off"
+            />
+          </label>
+          <div className="turn-actions">
+            <button type="submit" disabled={busy}>
+              Unlock match
+            </button>
+          </div>
+        </form>
       )}
 
       {live && !state && !host && (

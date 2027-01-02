@@ -6,6 +6,7 @@ import {
   exportMatchBackup,
   importMatchBackup,
   openEnvelope,
+  PassphraseRequiredError,
   peekEnvelopeMeta,
 } from "./envelope";
 import { combineRoll, commitRoll, verifyRoll } from "./fairRng";
@@ -41,7 +42,7 @@ describe("v2 encrypted envelope", () => {
       { phase: "join", shotsA: [] as number[] },
       { ships: [0, 1, 2] },
     );
-    expect(created.fragment.startsWith("e2.")).toBe(true);
+    expect(created.fragment.startsWith("e3_")).toBe(true);
 
     // Player B opens Turn 0 and joins
     vi.stubGlobal("localStorage", storeB);
@@ -135,6 +136,65 @@ describe("v2 encrypted envelope", () => {
     }
     expect(() => peekEnvelopeMeta("t1.invalid")).toThrow();
     expect(() => peekEnvelopeMeta("e2.not-valid")).toThrow();
+    expect(() => peekEnvelopeMeta("e3_not-valid")).toThrow();
+  });
+
+  it("keeps compact e3_ High Five links well under 480 characters", async () => {
+    vi.stubGlobal("localStorage", storeA);
+    const created = await createMatch("dice", { log: "012345", seats: 2 }, {});
+    expect(created.fragment.startsWith("e3_")).toBe(true);
+    expect(created.fragment.length).toBeLessThan(480);
+  });
+
+  it("recovers a match session on a fresh device using sync passphrase", async () => {
+    vi.stubGlobal("localStorage", storeA);
+    const created = await createMatch(
+      "salvo",
+      { phase: "join" },
+      { ships: [2, 3, 4] },
+      "lamp-ocean-7",
+    );
+
+    vi.stubGlobal("localStorage", storeB);
+    const joined = await openEnvelope<{ phase: string }>(created.fragment);
+    expect(joined.isJoin).toBe(true);
+    const turn1 = await advanceEnvelope(
+      joined.gameId,
+      { phase: "play", volley: [1] },
+      { ships: [9, 10] },
+      "guest-pass",
+    );
+
+    // Simulate opening Turn 1 on a brand-new device with empty localStorage
+    const freshDevice = makeStorage();
+    vi.stubGlobal("localStorage", freshDevice);
+    await expect(openEnvelope(turn1.fragment, "")).rejects.toBeInstanceOf(
+      PassphraseRequiredError,
+    );
+    await expect(openEnvelope(turn1.fragment, "wrong")).rejects.toBeInstanceOf(
+      PassphraseRequiredError,
+    );
+
+    const recovered = await openEnvelope<
+      { phase: string; volley: number[] },
+      { ships: number[] }
+    >(turn1.fragment, "lamp-ocean-7");
+    expect(recovered.turn).toBe(1);
+    expect(recovered.seat).toBe(0);
+    expect(recovered.privateState).toEqual({ ships: [2, 3, 4] });
+
+    const turn2 = await advanceEnvelope(
+      recovered.gameId,
+      { phase: "play", volley: [9] },
+      { ships: [2, 3, 4] },
+    );
+    vi.stubGlobal("localStorage", storeB);
+    const opened2 = await openEnvelope<
+      { phase: string; volley: number[] },
+      { ships: number[] }
+    >(turn2.fragment);
+    expect(opened2.turn).toBe(2);
+    expect(opened2.privateState).toEqual({ ships: [9, 10] });
   });
 
   it("imports JWKs with ext/key_ops metadata cleanly", async () => {
@@ -157,7 +217,7 @@ describe("v2 encrypted envelope", () => {
     storeB.setItem(slotKey, JSON.stringify(session));
 
     const reply = await advanceEnvelope(opened.gameId, { log: "123456" }, {});
-    expect(reply.fragment.startsWith("e2.")).toBe(true);
+    expect(reply.fragment.startsWith("e3_")).toBe(true);
   });
 });
 

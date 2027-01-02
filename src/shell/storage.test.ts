@@ -49,7 +49,31 @@ describe("shell storage & backups", () => {
     });
 
     saveUserPrefs({ haptics: false, sound: true });
-    expect(readUserPrefs()).toEqual({ haptics: false, sound: true });
+    expect(readUserPrefs()).toEqual({
+      haptics: false,
+      sound: true,
+      turnUrl: "",
+      turnUsername: "",
+      turnCredential: "",
+      syncPassphrase: "",
+    });
+
+    saveUserPrefs({
+      haptics: true,
+      sound: false,
+      turnUrl: "https://turn.example.workers.dev",
+      turnUsername: "u",
+      turnCredential: "p",
+      syncPassphrase: "my-sync-pass",
+    });
+    expect(readUserPrefs()).toEqual({
+      haptics: true,
+      sound: false,
+      turnUrl: "https://turn.example.workers.dev",
+      turnUsername: "u",
+      turnCredential: "p",
+      syncPassphrase: "my-sync-pass",
+    });
   });
 
   it("exports only ogs:* keys and imports valid backups", () => {
