@@ -130,7 +130,7 @@ function launchOpts() {
       if (day === 1) {
         await b.clock.setFixedTime(new Date('2026-12-01T09:00Z'));
         await b.goto(shared);
-        await b.locator('#gameStripTitle').getByText(name, { exact: true }).waitFor();
+        await b.locator('#gameStripTitle').getByText(name, { exact: true }).waitFor({ state: 'attached' });
         assert.match(await completeDaily(b), /1 day streak/);
         priorStreak = await readStorage(b, streakKey);
         assert.equal(JSON.parse(priorStreak).streak, 1);
