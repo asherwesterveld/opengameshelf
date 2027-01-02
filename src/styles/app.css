@@ -2046,6 +2046,10 @@ article.ogs-card:hover {
   font: 600 14px system-ui;
 }
 
+.launch-mode-btn[hidden] {
+  display: none;
+}
+
 .launch-mode-btn.secondary {
   background: var(--bg-surface);
   color: var(--text-primary);
