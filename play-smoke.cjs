@@ -62,7 +62,7 @@ function launchOpts() {
       await a.click(`#shelfCards .ogs-card[data-game="${id}"]`);
       await a.click('#launchSheet [data-launch-mode="local"]');
       await a.click('#move0');
-      await a.reload();
+      await a.goto(base);
       await a.locator('.save-row .save-resume').first().click();
       for (const n of seq.slice(1)) await a.click('#move' + n);
       const result = await a.innerText('#winner');
@@ -119,7 +119,7 @@ function launchOpts() {
     let priorStreak;
     for (const day of [1, 2]) {
       await a.clock.setFixedTime(new Date(`2026-12-0${day}T09:00Z`));
-      await a.reload();
+      await a.goto(base);
       await a.click('#bottomNav [data-tab="shelf"]');
       await a.click('#dailyStrip');
       const name = await a.innerText('#gameStripTitle');
