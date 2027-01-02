@@ -6,6 +6,11 @@ import { rules } from "./engine/play";
 import { paths } from "./pages";
 import { puzzles, picker } from "./paperData";
 import { OGS_LOCKUP_SVG } from "./brand";
+import { SHIP_LENGTHS } from "./duel/salvo";
+import { generateSudoku } from "./games/sudoku/engine";
+import { generateNonogram } from "./games/nonogram/engine";
+import { getPrintableNumMatch, NUMMATCH_COLS } from "./games/nummatch/engine";
+import { getPrintableFlow } from "./games/flow/engine";
 import "./paper.css";
 const repeat = (n: number) => Array.from({ length: n }, (_, i) => i);
 function Grid({
@@ -239,6 +244,172 @@ function Content({ id, seed }: { id: string; seed: number }) {
           ))}
         </>
       );
+    case "salvo":
+      return (
+        <>
+          <p>
+            Hide 3 ships (sizes {SHIP_LENGTHS.join(", ")}) on My Fleet (straight
+            horizontal or vertical lines, no overlaps). Each turn call 1 shot
+            per surviving ship on Enemy Waters. Mark hits (✦) and misses (·).
+          </p>
+          <div className="salvo-ships-note">
+            Ships: <strong>■ ■ ■</strong> (3) · <strong>■ ■</strong> (2) ·{" "}
+            <strong>■ ■</strong> (2)
+          </div>
+          <div className="pairs">
+            {["My Fleet", "Enemy Waters"].map((label) => (
+              <div key={label}>
+                <strong>{label}</strong>
+                <table className="salvo-print-grid">
+                  <thead>
+                    <tr>
+                      <th />
+                      {[1, 2, 3, 4, 5, 6].map((c) => (
+                        <th key={c}>{c}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {["A", "B", "C", "D", "E", "F"].map((r) => (
+                      <tr key={r}>
+                        <th>{r}</th>
+                        {repeat(6).map((c) => (
+                          <td key={c} />
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        </>
+      );
+    case "sudoku": {
+      const { puzzle } = generateSudoku(seed, "medium");
+      return (
+        <>
+          <p>
+            Challenge #{seed}. Fill every row, column, and 3×3 box with the
+            digits 1 through 9 without repeats.
+          </p>
+          <table className="sudoku-print-grid">
+            <tbody>
+              {repeat(9).map((r) => (
+                <tr key={r} className={r === 2 || r === 5 ? "box-b" : undefined}>
+                  {repeat(9).map((c) => {
+                    const v = puzzle[r * 9 + c];
+                    return (
+                      <td
+                        key={c}
+                        className={c === 2 || c === 5 ? "box-r" : undefined}
+                      >
+                        {v ? v : ""}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      );
+    }
+    case "nonogram": {
+      const { rowClues, colClues } = generateNonogram(seed, 8);
+      return (
+        <>
+          <p>
+            Challenge #{seed} (8×8). Shade squares to match each row and column
+            run-length clue in order, leaving at least one blank between runs.
+          </p>
+          <table className="nonogram-print-grid">
+            <thead>
+              <tr>
+                <th className="nono-print-corner" />
+                {colClues.map((clues, c) => (
+                  <th
+                    key={c}
+                    className={`nono-print-col${c === 3 ? " box-r" : ""}`}
+                  >
+                    {clues.map((n, idx) => (
+                      <span key={idx}>{n}</span>
+                    ))}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rowClues.map((clues, r) => (
+                <tr key={r} className={r === 3 ? "box-b" : undefined}>
+                  <th className="nono-print-row">{clues.join(" ")}</th>
+                  {repeat(8).map((c) => (
+                    <td key={c} className={c === 3 ? "box-r" : undefined} />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      );
+    }
+    case "nummatch": {
+      const { rows: startRows } = getPrintableNumMatch(seed);
+      const totalRows = Math.max(8, startRows.length + 3);
+      return (
+        <>
+          <p>
+            Challenge #{seed}. Cross out pairs of equal digits or digits summing
+            to 10 with no active digits between them (row, column, diagonal, or
+            line wrap). Write added digits in the blank rows below.
+          </p>
+          <table className="nummatch-print-grid">
+            <tbody>
+              {repeat(totalRows).map((r) => (
+                <tr key={r}>
+                  {repeat(NUMMATCH_COLS).map((c) => (
+                    <td key={c}>{startRows[r]?.[c] ?? ""}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      );
+    }
+    case "flow": {
+      const { size, pairs } = getPrintableFlow(seed, 5);
+      const nodeMap = new Map<number, string>();
+      for (const p of pairs) {
+        nodeMap.set(p.start, p.label);
+        nodeMap.set(p.end, p.label);
+      }
+      return (
+        <>
+          <p>
+            Challenge #{seed} ({size}×{size}). Draw continuous orthogonal paths
+            connecting each matching letter pair (A, B, C…) without crossing,
+            covering every square.
+          </p>
+          <table className="flow-print-grid">
+            <tbody>
+              {repeat(size).map((r) => (
+                <tr key={r}>
+                  {repeat(size).map((c) => {
+                    const lbl = nodeMap.get(r * size + c);
+                    return (
+                      <td key={c} className={lbl ? "flow-endpoint" : undefined}>
+                        {lbl ? <strong>{lbl}</strong> : ""}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      );
+    }
     default:
       return (
         <>

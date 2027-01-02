@@ -125,6 +125,84 @@
   width: 16mm;
   height: 16mm;
 }
+.salvo-ships-note {
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+.salvo-print-grid th,
+.salvo-print-grid td {
+  width: 10.5mm;
+  height: 10.5mm;
+  text-align: center;
+  padding: 0;
+  font-size: 13px;
+}
+.salvo-print-grid th {
+  border: 0;
+  font-weight: 700;
+}
+.sudoku-print-grid td {
+  width: 12mm;
+  height: 12mm;
+  font-size: 19px;
+  font-weight: 600;
+}
+.sudoku-print-grid td.box-r,
+.nonogram-print-grid .box-r {
+  border-right: 2.5px solid #111;
+}
+.sudoku-print-grid tr.box-b td,
+.nonogram-print-grid tr.box-b th,
+.nonogram-print-grid tr.box-b td {
+  border-bottom: 2.5px solid #111;
+}
+.nonogram-print-grid {
+  border-collapse: collapse;
+}
+.nonogram-print-grid td {
+  width: 11mm;
+  height: 11mm;
+}
+.nonogram-print-grid .nono-print-corner {
+  border: 0;
+}
+.nonogram-print-grid .nono-print-col {
+  width: 11mm;
+  height: auto;
+  padding: 4px 0;
+  text-align: center;
+  vertical-align: bottom;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.nonogram-print-grid .nono-print-col span {
+  display: block;
+}
+.nonogram-print-grid .nono-print-row {
+  padding: 0 8px;
+  text-align: right;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.nummatch-print-grid td {
+  width: 11mm;
+  height: 11mm;
+  font-size: 17px;
+  font-weight: 600;
+}
+.flow-print-grid td {
+  width: 18mm;
+  height: 18mm;
+  font-size: 20px;
+}
+.flow-print-grid td.flow-endpoint strong {
+  display: inline-grid;
+  place-items: center;
+  width: 11mm;
+  height: 11mm;
+  border: 2px solid #111;
+  border-radius: 50%;
+}
 @media print {
   body:has(.paper-dialog[open]) > :not(.paper-dialog),
   .paper-dialog > .row {

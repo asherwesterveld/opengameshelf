@@ -7,6 +7,8 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import './styles/app.css';
+import './styles/print.css';
 import type {
   DuplexFlip,
   MoveMode,
@@ -64,8 +66,42 @@ const SolutionModal = lazy(() =>
 
 type AppMode = 'single' | 'bulk';
 
-import {shareBase} from '../platform';
-const QR_BASE_URL = new URL(CAR_JAM_PATH,shareBase()).href;
+import { native, shareBase } from '../platform';
+const QR_BASE_URL = new URL(CAR_JAM_PATH, shareBase()).href;
+const CARJAM_RULES_TEXT =
+  'Slide vehicles along their lanes to clear a path for the red car to reach the exit on the right. Cars (2 spaces) and trucks (3 spaces) can only move forward or backward along their row or column.';
+
+export type CarJamMenuAction = {
+  id: string;
+  label: string;
+  meta?: string;
+  active?: boolean;
+  onSelect: () => void;
+};
+
+export type CarJamProps = {
+  embedded?: boolean;
+  initialMode?: 'single' | 'bulk';
+  initialCode?: string;
+  onRegisterMenu?: (cfg: {
+    title: string;
+    rulesText: string;
+    printable: boolean;
+    extraActions: CarJamMenuAction[];
+    onNewGame: () => void;
+    onPrint: () => void;
+    onBack: () => void;
+  }) => void;
+  onBack?: () => void;
+};
+
+function canMutateHistory(embedded: boolean): boolean {
+  if (typeof window === 'undefined') return false;
+  if (window.location.protocol === 'file:' || native) return false;
+  if (window.location.pathname.endsWith('/index.html')) return false;
+  if (embedded && !window.location.pathname.startsWith('/carjam')) return false;
+  return true;
+}
 const PRINT_PREFS_STORAGE_KEY = 'carjam_print_prefs_v1';
 const SEEN_BOARDS_STORAGE_KEY = 'carjam_seen_boards_v1';
 const SKIP_SOLVED_STORAGE_KEY = 'carjam_skip_solved_v1';
@@ -238,8 +274,10 @@ function readInitialPrintParams() {
   };
 }
 
-function loadInitialCardFromUrl(): PuzzleCard | null {
-  const codeParam = new URLSearchParams(window.location.search).get('code');
+function decodeCardFromCode(
+  codeParam: string | null | undefined,
+  idSuffix = 'url'
+): PuzzleCard | null {
   if (!codeParam) return null;
   const board = decodeBoard(codeParam);
   if (!board) return null;
@@ -247,7 +285,7 @@ function loadInitialCardFromUrl(): PuzzleCard | null {
   if (!sol.solvable) return null;
   const code = encodeBoard(board);
   return {
-    id: `${code}-url`,
+    id: `${code}-${idSuffix}`,
     cardNumber: 1,
     code,
     board,
@@ -257,15 +295,31 @@ function loadInitialCardFromUrl(): PuzzleCard | null {
   };
 }
 
+function loadInitialCardFromUrl(): PuzzleCard | null {
+  return decodeCardFromCode(
+    new URLSearchParams(window.location.search).get('code')
+  );
+}
+
 function getModeFromUrl(): AppMode {
   const params = new URLSearchParams(window.location.search);
   return !params.get('code') && params.get('mode') === 'print' ? 'bulk' : 'single';
 }
 
-export const App: React.FC = () => {
-  const [initialUrlCard] = useState<PuzzleCard | null>(loadInitialCardFromUrl);
+export const App: React.FC<CarJamProps> = ({
+  embedded = false,
+  initialMode,
+  initialCode,
+  onRegisterMenu,
+  onBack,
+}) => {
+  const [initialUrlCard] = useState<PuzzleCard | null>(
+    () => decodeCardFromCode(initialCode) ?? loadInitialCardFromUrl()
+  );
   const [initialPrint] = useState(readInitialPrintParams);
-  const [appMode, setAppMode] = useState<AppMode>(getModeFromUrl);
+  const [appMode, setAppMode] = useState<AppMode>(
+    () => initialMode ?? getModeFromUrl()
+  );
   const [showOptionsSheet, setShowOptionsSheet] = useState(false);
   const [showMoveRange, setShowMoveRange] = useState(false);
 
@@ -381,6 +435,7 @@ export const App: React.FC = () => {
   const switchAppMode = useCallback(
     (nextMode: AppMode) => {
       setAppMode(nextMode);
+      if (!canMutateHistory(embedded)) return;
       const targetUrl =
         nextMode === 'bulk'
           ? buildPrintUrl({
@@ -396,11 +451,16 @@ export const App: React.FC = () => {
             ? cardUrl(CAR_JAM_PATH, singleCard.code)
             : CAR_JAM_PATH;
       if (window.location.pathname + window.location.search !== targetUrl) {
-        window.history.pushState(null, '', targetUrl);
+        if (embedded) {
+          window.history.replaceState(null, '', targetUrl);
+        } else {
+          window.history.pushState(null, '', targetUrl);
+        }
       }
     },
     [
       count,
+      embedded,
       exactMoves,
       maxMoves,
       minMoves,
@@ -413,6 +473,7 @@ export const App: React.FC = () => {
 
   // Keep the browser URL synced with the active puzzle or print deck settings.
   useEffect(() => {
+    if (!canMutateHistory(embedded)) return;
     if (appMode === 'single') {
       if (!singleCard) return;
       const targetUrl = cardUrl(CAR_JAM_PATH, singleCard.code);
@@ -434,6 +495,7 @@ export const App: React.FC = () => {
       }
     }
   }, [
+    embedded,
     appMode,
     singleCard,
     moveMode,
@@ -471,6 +533,7 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (embedded) return;
     const onPopState = () => {
       const nextMode = getModeFromUrl();
       setAppMode(nextMode);
@@ -484,7 +547,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [syncControlsToCard]);
+  }, [embedded, syncControlsToCard]);
 
   const handleSingleSetMoveMode = useCallback((m: MoveMode) => {
     setMoveMode(m);
@@ -835,41 +898,111 @@ export const App: React.FC = () => {
     [progressData, singleCard]
   );
 
-  const handlePrint = () => {
+  const handlePrint = useCallback(() => {
     window.print();
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!onRegisterMenu) return;
+    const extraActions: CarJamMenuAction[] = [
+      {
+        id: 'progress',
+        label: 'Progress & Stats',
+        meta: `${liveProgressTotals.solved.toLocaleString()} solved · ★${liveProgressTotals.optimal.toLocaleString()}`,
+        onSelect: () => setShowProgress(true),
+      },
+      ...(appMode === 'single'
+        ? [
+            {
+              id: 'move-range',
+              label: showMoveRange ? 'Hide move range' : 'Show move range',
+              meta:
+                moveMode === 'exact'
+                  ? `${exactMoves}`
+                  : `${minMoves}–${maxMoves}`,
+              active: showMoveRange,
+              onSelect: () => setShowMoveRange((v) => !v),
+            },
+          ]
+        : []),
+      {
+        id: 'toggle-mode',
+        label:
+          appMode === 'single'
+            ? 'Print Studio (Bulk & Print)'
+            : 'Back to Single Play',
+        onSelect: () => switchAppMode(appMode === 'single' ? 'bulk' : 'single'),
+      },
+    ];
+    onRegisterMenu({
+      title: 'Car Jam',
+      rulesText: CARJAM_RULES_TEXT,
+      printable: true,
+      extraActions,
+      onNewGame: () => {
+        if (appMode === 'bulk') {
+          startBulkGeneration(false);
+        } else {
+          generateSingleCard();
+        }
+      },
+      onPrint: handlePrint,
+      onBack: onBack ?? (() => {}),
+    });
+  }, [
+    onRegisterMenu,
+    onBack,
+    appMode,
+    liveProgressTotals.solved,
+    liveProgressTotals.optimal,
+    showMoveRange,
+    moveMode,
+    exactMoves,
+    minMoves,
+    maxMoves,
+    switchAppMode,
+    startBulkGeneration,
+    generateSingleCard,
+    handlePrint,
+  ]);
 
   const pageCount = Math.ceil(displayCards.length / 9);
   const totalPrintedPages =
     printMode === 'fronts' ? pageCount : pageCount * 2;
+  const DeckStageTag = embedded ? 'div' : 'main';
 
   return (
-    <div className={`app-root mode-${appMode}`} data-game-palette="crimson">
-      <header className="cj-top-strip no-print">
-        <a href="/" className="cj-back-link" aria-label="Back to Open Game Shelf">
-          <span aria-hidden="true">‹</span>
-          <span>Shelf</span>
-        </a>
-        <span className="cj-strip-title">Car Jam</span>
-        <div className="cj-strip-actions">
-          <button
-            type="button"
-            className="cj-help-btn"
-            onClick={() => setShowAbout(true)}
-            aria-label="About Car Jam"
-          >
-            ?
-          </button>
-          <button
-            type="button"
-            className="cj-help-btn"
-            onClick={() => setShowOptionsSheet(true)}
-            aria-label="Game options"
-          >
-            ⋯
-          </button>
-        </div>
-      </header>
+    <div
+      className={`app-root mode-${appMode}${embedded ? ' embedded' : ''}`}
+      data-game-palette="crimson"
+    >
+      {!embedded && (
+        <header className="cj-top-strip no-print">
+          <a href="/" className="cj-back-link" aria-label="Back to Open Game Shelf">
+            <span aria-hidden="true">‹</span>
+            <span>Shelf</span>
+          </a>
+          <span className="cj-strip-title">Car Jam</span>
+          <div className="cj-strip-actions">
+            <button
+              type="button"
+              className="cj-help-btn"
+              onClick={() => setShowAbout(true)}
+              aria-label="About Car Jam"
+            >
+              ?
+            </button>
+            <button
+              type="button"
+              className="cj-help-btn"
+              onClick={() => setShowOptionsSheet(true)}
+              aria-label="Game options"
+            >
+              ⋯
+            </button>
+          </div>
+        </header>
+      )}
       <div className="carjam-workspace no-print">
         <aside className={`workspace-rail${showMoveRange ? ' show-range' : ''}`} aria-label="Car Jam tools">
           <header className="top-nav no-print">
@@ -974,6 +1107,7 @@ export const App: React.FC = () => {
 
         {appMode === 'single' ? (
           <SingleCardMode
+            embedded={embedded}
             card={singleCard}
             shareUrl={
               singleCard
@@ -989,7 +1123,7 @@ export const App: React.FC = () => {
             previousSolve={currentPreviousSolve}
           />
         ) : (
-          <main className="deck-stage no-print">
+          <DeckStageTag className="deck-stage no-print">
             <header className="deck-heading">
               <p className="workbench-kicker">Paper puzzles · 9 cards per sheet</p>
               <h2>Print studio</h2>
@@ -1146,7 +1280,7 @@ export const App: React.FC = () => {
                 ))}
               </div>
             )}
-          </main>
+          </DeckStageTag>
         )}
 
         <OfflinePack />
@@ -1229,9 +1363,11 @@ export const App: React.FC = () => {
           </div>
         </div>
       )}
-      <footer className="ogs-shell-footer no-print">
-        Games run in your browser.<span>opengameshelf.org</span>
-      </footer>
+      {!embedded && (
+        <footer className="ogs-shell-footer no-print">
+          Games run in your browser.<span>opengameshelf.org</span>
+        </footer>
+      )}
 
       {selectedCard && (
         <Suspense fallback={null}>

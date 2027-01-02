@@ -1,0 +1,13 @@
+name = "opengameshelf-turn-worker"
+main = "index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://opengameshelf.org,https://localhost,http://localhost,capacitor://localhost"
+TURN_TTL_SECONDS = "86400"
+
+# Set secrets via `wrangler secret put`:
+#   wrangler secret put CF_TURN_TOKEN_ID
+#   wrangler secret put CF_TURN_API_TOKEN
+# Optional shared-secret Bearer token for client requests:
+#   wrangler secret put TURN_AUTH_TOKEN

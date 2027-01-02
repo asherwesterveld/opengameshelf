@@ -1,7 +1,10 @@
+import type { CarJamMenuAction } from "../carjam/App";
+
 export type GameMenuConfig = {
   title?: string;
   rulesText?: string;
   printable?: boolean;
+  extraActions?: CarJamMenuAction[];
   onNewGame?: () => void;
   onPrint?: () => void;
   onBack?: () => void;

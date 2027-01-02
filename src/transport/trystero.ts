@@ -74,6 +74,173 @@ export async function createTrysteroTransport(
     (next: TransportStatus, detail?: string) => void
   >();
 
+  const peerIceCache = new Map<
+    string,
+    {
+      pc: Partial<RTCPeerConnection>;
+      local: Set<string>;
+      remote: Set<string>;
+      selected: string | null;
+      refreshing: boolean;
+      cleanup: () => void;
+    }
+  >();
+
+  const formatCandidateTag = (type: string, addressOrIp?: string): string => {
+    const norm = (type || "unknown").toLowerCase();
+    const addr = (addressOrIp || "").trim().toLowerCase();
+    if (addr.endsWith(".local")) {
+      return norm === "host" ? "host(mdns)" : `${norm}(mdns)`;
+    }
+    return norm;
+  };
+
+  const parseSdpCandidates = (sdp?: string): string[] => {
+    if (!sdp) return [];
+    const found = new Set<string>();
+    const re =
+      /^a=candidate:\S+\s+\d+\s+\S+\s+\d+\s+(\S+)\s+\d+\s+typ\s+(host|srflx|prflx|relay)\b/gim;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(sdp)) !== null) {
+      found.add(formatCandidateTag(m[2], m[1]));
+    }
+    return Array.from(found);
+  };
+
+  const refreshPeerStats = (id: string, pc: Partial<RTCPeerConnection>) => {
+    if (typeof pc.getStats !== "function") return;
+    const entry = peerIceCache.get(id);
+    if (!entry || entry.refreshing) return;
+    entry.refreshing = true;
+    Promise.resolve(pc.getStats())
+      .then((stats) => {
+        if (!stats || typeof stats.forEach !== "function") return;
+        const localMap = new Map<string, string>();
+        const remoteMap = new Map<string, string>();
+        const pairs: Array<Record<string, unknown>> = [];
+        let transportSelectedId: string | undefined;
+
+        stats.forEach((report: unknown) => {
+          if (!report || typeof report !== "object") return;
+          const r = report as Record<string, unknown>;
+          if (r.type === "local-candidate") {
+            const tag = formatCandidateTag(
+              String(r.candidateType ?? ""),
+              typeof r.address === "string"
+                ? r.address
+                : typeof r.ip === "string"
+                  ? r.ip
+                  : undefined,
+            );
+            entry.local.add(tag);
+            if (typeof r.id === "string") localMap.set(r.id, tag);
+          } else if (r.type === "remote-candidate") {
+            const tag = formatCandidateTag(
+              String(r.candidateType ?? ""),
+              typeof r.address === "string"
+                ? r.address
+                : typeof r.ip === "string"
+                  ? r.ip
+                  : undefined,
+            );
+            entry.remote.add(tag);
+            if (typeof r.id === "string") remoteMap.set(r.id, tag);
+          } else if (r.type === "candidate-pair") {
+            pairs.push(r);
+          } else if (
+            r.type === "transport" &&
+            typeof r.selectedCandidatePairId === "string"
+          ) {
+            transportSelectedId = r.selectedCandidatePairId;
+          }
+        });
+
+        const chosen =
+          pairs.find((p) => transportSelectedId && p.id === transportSelectedId) ??
+          pairs.find((p) => p.selected === true || p.nominated === true) ??
+          pairs.find((p) => p.state === "succeeded");
+
+        if (chosen) {
+          const lTag =
+            localMap.get(String(chosen.localCandidateId ?? "")) ?? "unknown";
+          const rTag =
+            remoteMap.get(String(chosen.remoteCandidateId ?? "")) ?? "unknown";
+          const state =
+            typeof chosen.state === "string" ? ` (${chosen.state})` : "";
+          entry.selected = `${lTag}->${rTag}${state}`;
+        }
+      })
+      .catch(() => {
+        // ignore stats errors on closing peer connections
+      })
+      .finally(() => {
+        entry.refreshing = false;
+      });
+  };
+
+  const ensurePeerObserved = (id: string, pc: Partial<RTCPeerConnection>) => {
+    const existing = peerIceCache.get(id);
+    if (existing && existing.pc === pc) return existing;
+    if (existing) existing.cleanup();
+
+    const onState = () => {
+      if (closed) return;
+      refreshPeerStats(id, pc);
+    };
+    const events = [
+      "icegatheringstatechange",
+      "iceconnectionstatechange",
+      "connectionstatechange",
+    ] as const;
+    if (typeof pc.addEventListener === "function") {
+      for (const ev of events) {
+        pc.addEventListener(ev, onState);
+      }
+    }
+    const entry = {
+      pc,
+      local: new Set<string>(),
+      remote: new Set<string>(),
+      selected: null as string | null,
+      refreshing: false,
+      cleanup: () => {
+        if (typeof pc.removeEventListener === "function") {
+          for (const ev of events) {
+            pc.removeEventListener(ev, onState);
+          }
+        }
+      },
+    };
+    peerIceCache.set(id, entry);
+    refreshPeerStats(id, pc);
+    return entry;
+  };
+
+  const pollAllPeerStats = () => {
+    if (closed) return;
+    try {
+      const roomAny = room as unknown as {
+        getPeers?: () => Record<string, unknown>;
+      };
+      const rawPeers = roomAny.getPeers?.() ?? {};
+      for (const [id, val] of Object.entries(rawPeers)) {
+        const rec = (val ?? {}) as Record<string, unknown>;
+        const pc = (rec.pc ?? val) as Partial<RTCPeerConnection> | undefined;
+        if (pc && typeof pc === "object") {
+          ensurePeerObserved(id, pc);
+          refreshPeerStats(id, pc);
+        }
+      }
+    } catch {
+      // ignore peer enumeration errors
+    }
+  };
+
+  const statsPollHandle =
+    typeof window !== "undefined"
+      ? window.setInterval(pollAllPeerStats, 2000)
+      : null;
+
   const snapshotSocketsAndPeers = () => {
     const relayLines: string[] = [];
     let openCount = 0;
@@ -108,8 +275,25 @@ export async function createTrysteroTransport(
         const gath = pc?.iceGatheringState ?? "n/a";
         const sig = pc?.signalingState ?? "n/a";
         if (conn === "failed" || ice === "failed") anyIceFailed = true;
+
+        const cache = pc && typeof pc === "object" ? ensurePeerObserved(id, pc) : null;
+        if (pc && typeof pc === "object") {
+          refreshPeerStats(id, pc);
+        }
+        const localSet = new Set<string>(cache ? Array.from(cache.local) : []);
+        const remoteSet = new Set<string>(cache ? Array.from(cache.remote) : []);
+        for (const tag of parseSdpCandidates(pc?.localDescription?.sdp)) {
+          localSet.add(tag);
+        }
+        for (const tag of parseSdpCandidates(pc?.remoteDescription?.sdp)) {
+          remoteSet.add(tag);
+        }
+        const localStr = Array.from(localSet).join(",") || "none";
+        const remoteStr = Array.from(remoteSet).join(",") || "none";
+        const selectedStr = cache?.selected ?? "none";
+
         peerLines.push(
-          `  peer=${id.slice(0, 8)} conn=${conn} ice=${ice} gather=${gath} sig=${sig}`,
+          `  peer=${id.slice(0, 8)} conn=${conn} ice=${ice} gather=${gath} sig=${sig} local=[${localStr}] remote=[${remoteStr}] selected=${selectedStr}`,
         );
       }
     } catch (e) {
@@ -185,12 +369,13 @@ export async function createTrysteroTransport(
     }),
   );
 
-  unsubs.push(
+    unsubs.push(
     room.onUserJoin(({ userId }) => {
       if (closed) return;
       clearGuestTimeout();
       peers.add(userId);
       everConnected = true;
+      pollAllPeerStats();
       logEvent(`peer-join id=${userId.slice(0, 8)} total=${peers.size}`);
       emitStatus("connected");
       for (const h of joinHandlers) h(userId);
@@ -228,8 +413,15 @@ export async function createTrysteroTransport(
 
   const leaveImpl = async () => {
     if (closed) return;
+    pollAllPeerStats();
     closed = true;
     clearGuestTimeout();
+    if (statsPollHandle !== null && typeof window !== "undefined") {
+      window.clearInterval(statsPollHandle);
+    }
+    for (const entry of peerIceCache.values()) {
+      entry.cleanup();
+    }
     logEvent("leave");
     if (activeRooms.get(roomKey) === leaveImpl) {
       activeRooms.delete(roomKey);

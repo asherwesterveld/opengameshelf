@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import GameFrame from '../components/GameFrame';
+import { PrivacyVeil } from '../components/PrivacyVeil';
 import { playTap, playWin } from '../shell/sound';
 import { hapticTap } from '../shell/storage';
 import { boardColumns, Threads } from './Board';
@@ -18,6 +19,17 @@ import {
   type Route,
   type Player,
 } from './veil';
+import { pickVeilRoute, pickVeilTraps } from './veilAi';
+
+const VEIL_RULES_TEXT =
+  'Play six legs, swapping Runner and Watcher. The Runner secretly crosses four gates and lights one signal gate; the Watcher traps two unlit gates. Escaping scores 2, a hit scores 1.';
+
+export type VeilState = ReturnType<typeof newVeil>;
+export type VeilSaveData = {
+  mode: 'local' | 'solo';
+  state: VeilState;
+  history: ('escape' | 'hit')[];
+};
 
 const lanes = ['upper', 'center', 'lower'] as const;
 const player = (seat: Player) => `Player ${seat + 1}`;
@@ -102,21 +114,46 @@ function VeilBoard({
   );
 }
 
-export default function VeilRun({ finish, replay }: { finish: () => void; replay: () => void }) {
-  const [state, setState] = useState(newVeil);
-  const [ready, setReady] = useState(false);
-  const [history, setHistory] = useState<('escape' | 'hit')[]>([]);
+export default function VeilRun({
+  finish,
+  replay,
+  mode,
+  vsAi,
+  saved,
+  onSave,
+  onClearSave,
+}: {
+  finish: () => void;
+  replay: () => void;
+  mode?: 'local' | 'solo';
+  vsAi?: boolean;
+  saved?: VeilSaveData;
+  onSave?: (data: VeilSaveData) => void;
+  onClearSave?: () => void;
+}) {
+  const isSolo = mode === 'solo' || Boolean(vsAi) || saved?.mode === 'solo';
+  const [state, setState] = useState<VeilState>(() => saved?.state ?? newVeil());
+  const [ready, setReady] = useState(() => isSolo);
+  const [history, setHistory] = useState<('escape' | 'hit')[]>(() => saved?.history ?? []);
   const [routePath, setRoutePath] = useState<Lane[]>([]);
   const [signalGate, setSignalGate] = useState<Gate>();
   const [traps, setTraps] = useState<Signal[]>([]);
   const curtain = useRef<HTMLHeadingElement>(null);
   const focusNext = useRef(false);
+  const onSaveRef = useRef(onSave);
+  const onClearSaveRef = useRef(onClearSave);
+  onSaveRef.current = onSave;
+  onClearSaveRef.current = onClearSave;
 
   const watch = otherPlayer(state.runner);
-  const handoff = !ready && (state.phase === 'plan' || state.phase === 'watch');
+  const botPlanning = isSolo && state.phase === 'plan' && state.runner === 1;
+  const botWatching = isSolo && state.phase === 'watch' && watch === 1;
+  const handoff = !isSolo && !ready && (state.phase === 'plan' || state.phase === 'watch');
   const handoffSeat = state.phase === 'plan' ? state.runner : watch;
   const activeSeat =
     state.phase === 'plan' ? state.runner : state.phase === 'watch' ? watch : null;
+  const seatLabel = (seat: Player) => (isSolo ? (seat === 0 ? 'You' : 'Bot') : player(seat));
+  const seatShort = (seat: Player) => (isSolo ? (seat === 0 ? 'You' : 'Bot') : `P${seat + 1}`);
 
   useEffect(() => {
     if (handoff && focusNext.current) {
@@ -125,7 +162,45 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
     }
   }, [handoff]);
 
-  const menu = useMemo(() => ({ onNewGame: replay }), [replay]);
+  useEffect(() => {
+    if (state.phase === 'finished') {
+      onClearSaveRef.current?.();
+    } else if (state.leg > 0 || state.phase !== 'plan') {
+      onSaveRef.current?.({
+        mode: isSolo ? 'solo' : 'local',
+        state,
+        history,
+      });
+    }
+  }, [isSolo, state, history]);
+
+  useEffect(() => {
+    if (!botPlanning && !botWatching) return;
+    const timer = window.setTimeout(() => {
+      if (botPlanning) {
+        const { route, signal } = pickVeilRoute();
+        playTap();
+        setState((curr) => lockRoute(curr, route, signal));
+      } else if (botWatching && state.phase === 'watch') {
+        const botTraps = pickVeilTraps(state.signal);
+        playTap();
+        setState((curr) => lockTraps(curr, botTraps));
+      }
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [botPlanning, botWatching, state]);
+
+  const menu = useMemo(
+    () => ({
+      title: 'Veil Run',
+      rulesText: VEIL_RULES_TEXT,
+      onNewGame: () => {
+        onClearSaveRef.current?.();
+        replay();
+      },
+    }),
+    [replay],
+  );
 
   const [a, b, c, d] = routePath;
   const completeRoute: Route | null = routePath.length === 4 ? [a, b, c, d] : null;
@@ -145,13 +220,13 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
   const status = (
     <div className="ex-score" aria-label="Match score">
       <span className={activeSeat === 0 ? 'active' : undefined}>
-        P1 <strong>{state.scores[0]}</strong>
+        {seatShort(0)} <strong>{state.scores[0]}</strong>
       </span>
       <span className="ex-score-leg">
         Leg {state.leg + 1}/{VEIL_LEGS}
       </span>
       <span className={activeSeat === 1 ? 'active' : undefined}>
-        P2 <strong>{state.scores[1]}</strong>
+        {seatShort(1)} <strong>{state.scores[1]}</strong>
       </span>
     </div>
   );
@@ -191,6 +266,12 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
         I’m {player(handoffSeat)}
       </button>
     );
+  } else if (botPlanning || botWatching) {
+    actions = (
+      <button type="button" className="cta-primary" disabled>
+        {botPlanning ? 'Bot is planning route…' : 'Bot is setting traps…'}
+      </button>
+    );
   } else if (state.phase === 'plan') {
     actions = (
       <>
@@ -217,11 +298,11 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
             if (next !== state) {
               hapticTap();
               playTap();
-              focusNext.current = true;
+              focusNext.current = !isSolo;
               setRoutePath([]);
               setSignalGate(undefined);
               setTraps([]);
-              setReady(false);
+              setReady(isSolo);
               setState(next);
             }
           }}
@@ -257,11 +338,11 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
           hapticTap();
           setHistory((prev) => [...prev, state.caught ? 'hit' : 'escape']);
           const next = advanceVeil(state);
-          focusNext.current = next.phase === 'plan';
+          focusNext.current = !isSolo && next.phase === 'plan';
           setRoutePath([]);
           setSignalGate(undefined);
           setTraps([]);
-          setReady(false);
+          setReady(isSolo);
           setState(next);
           if (next.phase === 'finished') {
             playWin();
@@ -282,6 +363,7 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
         onClick={() => {
           hapticTap();
           playTap();
+          onClearSaveRef.current?.();
           replay();
         }}
       >
@@ -292,12 +374,12 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
 
   return (
     <section className="ogs-expansion ogs-veil" aria-label="Veil Run">
-      <p className="ex-kicker">Local duel · shared device</p>
+      <p className="ex-kicker">{isSolo ? 'Solo · vs Bot' : 'Local duel · shared device'}</p>
       <h2>Veil Run</h2>
       <GameFrame
         status={status}
         statusExtra={statusExtra}
-        modeLabel="Pass & play"
+        modeLabel={isSolo ? 'Solo · vs Bot' : 'Pass & play'}
         actions={actions}
         menu={menu}
         adoptSlots
@@ -313,19 +395,30 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
         </details>
 
         {handoff ? (
+          <PrivacyVeil
+            playerNumber={handoffSeat + 1}
+            headingLevel={3}
+            headingRef={curtain}
+            title={`Pass to ${player(handoffSeat)}`}
+            subtitle={`Only the ${state.phase === 'plan' ? 'Runner' : 'Watcher'} should look before continuing.`}
+            hideButton
+          />
+        ) : botPlanning || botWatching ? (
           <div className="ex-curtain">
             <span aria-hidden="true" className="ex-seal">
               ◇
             </span>
-            <h3 tabIndex={-1} ref={curtain}>
-              Pass to {player(handoffSeat)}
-            </h3>
-            <p>Only the {state.phase === 'plan' ? 'Runner' : 'Watcher'} should look before continuing.</p>
+            <h3>{botPlanning ? 'Bot is planning a route' : 'Bot is setting traps'}</h3>
+            <p role="status">
+              {botPlanning
+                ? 'Choosing four gates and a truthful signal…'
+                : 'Inspecting your signal and placing two traps…'}
+            </p>
           </div>
         ) : state.phase === 'plan' ? (
           <>
             <div className="ex-phase-head">
-              <h3>{player(state.runner)} · plan your route</h3>
+              <h3>{seatLabel(state.runner)} · plan your route</h3>
               <p className="ex-lead">
                 Tap one lane per gate, working left to right. Stay in your lane or move one lane
                 over.
@@ -374,7 +467,7 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
         ) : state.phase === 'watch' ? (
           <>
             <div className="ex-phase-head">
-              <h3>{player(watch)} · set your traps</h3>
+              <h3>{seatLabel(watch)} · set your traps</h3>
               <p className="ex-lead">
                 Signal: gate {state.signal.gate + 1}, {lanes[state.signal.lane]} lane.
               </p>
@@ -398,8 +491,10 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
             <div className="ex-phase-head">
               <h3>{state.caught ? 'Route intercepted' : 'Runner escaped'}</h3>
               <p className="ex-status-msg" role="status">
-                Both players can look.{' '}
-                {state.caught ? `${player(watch)} scores 1.` : `${player(state.runner)} scores 2.`}{' '}
+                {isSolo ? 'Leg result: ' : 'Both players can look. '}
+                {state.caught
+                  ? `${seatLabel(watch)} ${isSolo && watch === 0 ? 'score' : 'scores'} 1.`
+                  : `${seatLabel(state.runner)} ${isSolo && state.runner === 0 ? 'score' : 'scores'} 2.`}{' '}
                 ◆ Route · × Trap · ◎ Signal
               </p>
             </div>
@@ -407,7 +502,15 @@ export default function VeilRun({ finish, replay }: { finish: () => void; replay
           </>
         ) : (
           <div className="ex-result">
-            <h3>{state.winner === null ? 'Match drawn' : `${player(state.winner)} wins`}</h3>
+            <h3>
+              {state.winner === null
+                ? 'Match drawn'
+                : isSolo
+                  ? state.winner === 0
+                    ? 'You win!'
+                    : 'Bot wins'
+                  : `${player(state.winner)} wins`}
+            </h3>
             <p>
               Final score: {state.scores[0]}–{state.scores[1]}.
             </p>

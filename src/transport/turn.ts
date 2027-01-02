@@ -3,6 +3,26 @@ import type { UserPrefs } from "../shell/storage";
 
 const ENDPOINT_TIMEOUT_MS = 4000;
 
+export type TurnConfigPrefs = Pick<
+  UserPrefs,
+  "turnUrl" | "turnUsername" | "turnCredential"
+> & {
+  turnAuthToken?: string;
+};
+
+export type ResolveTurnOptions = {
+  fetchImpl?: typeof fetch;
+  defaultTurnUrl?: string;
+  defaultTurnAuthToken?: string;
+  isOnline?: boolean;
+};
+
+export type TurnResolution = {
+  servers: TurnServerConfig[];
+  note: string;
+  error?: string;
+};
+
 function isValidServer(entry: unknown): entry is TurnServerConfig {
   if (!entry || typeof entry !== "object") return false;
   const obj = entry as Record<string, unknown>;
@@ -24,11 +44,33 @@ function normalizeServer(entry: TurnServerConfig): TurnServerConfig {
   return out;
 }
 
+function readBuildEnv(key: string): string {
+  const env = (import.meta as unknown as { env?: Record<string, unknown> })
+    ?.env;
+  const val = env?.[key];
+  return typeof val === "string" ? val.trim() : "";
+}
+
 export async function resolveTurnConfig(
-  prefs?: Pick<UserPrefs, "turnUrl" | "turnUsername" | "turnCredential">,
-  fetchImpl: typeof fetch = fetch,
-): Promise<{ servers: TurnServerConfig[]; note: string }> {
-  const rawUrl = prefs?.turnUrl?.trim() ?? "";
+  prefs?: TurnConfigPrefs,
+  fetchOrOpts: typeof fetch | ResolveTurnOptions = fetch,
+  extraOpts?: ResolveTurnOptions,
+): Promise<TurnResolution> {
+  const opts: ResolveTurnOptions =
+    typeof fetchOrOpts === "function"
+      ? { fetchImpl: fetchOrOpts, ...extraOpts }
+      : { ...fetchOrOpts, ...extraOpts };
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const online =
+    opts.isOnline ??
+    (typeof navigator === "undefined" ? true : navigator.onLine !== false);
+
+  const userUrl = prefs?.turnUrl?.trim() ?? "";
+  const fallbackUrl =
+    opts.defaultTurnUrl?.trim() ?? readBuildEnv("VITE_OGS_TURN_URL");
+  const rawUrl = userUrl || fallbackUrl;
+  const usingDefault = !userUrl && Boolean(fallbackUrl);
+
   if (!rawUrl) {
     return { servers: [], note: "none" };
   }
@@ -48,10 +90,16 @@ export async function resolveTurnConfig(
     const credential = prefs?.turnCredential?.trim();
     if (username) server.username = username;
     if (credential) server.credential = credential;
-    return { servers: [server], note: `static (${list.length} urls)` };
+    return {
+      servers: [server],
+      note: `${usingDefault ? "default-" : ""}static (${list.length} urls)`,
+    };
   }
 
   if (/^https?:\/\//i.test(rawUrl)) {
+    if (!online) {
+      return { servers: [], note: "offline", error: "Device is offline" };
+    }
     const controller =
       typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer =
@@ -59,12 +107,25 @@ export async function resolveTurnConfig(
         ? setTimeout(() => controller.abort(), ENDPOINT_TIMEOUT_MS)
         : null;
     try {
+      const token = (
+        prefs?.turnAuthToken ??
+        opts.defaultTurnAuthToken ??
+        readBuildEnv("VITE_OGS_TURN_TOKEN")
+      ).trim();
+      const headers: Record<string, string> = { Accept: "application/json" };
+      if (token && /^https:\/\//i.test(rawUrl)) {
+        headers.Authorization = `Bearer ${token}`;
+      }
       const res = await fetchImpl(rawUrl, {
-        headers: { Accept: "application/json" },
+        headers,
         ...(controller ? { signal: controller.signal } : {}),
       });
       if (!res.ok) {
-        return { servers: [], note: `endpoint-error: HTTP ${res.status}` };
+        return {
+          servers: [],
+          note: `endpoint-error: HTTP ${res.status}`,
+          error: `HTTP ${res.status}`,
+        };
       }
       const data = (await res.json()) as unknown;
       let rawList: unknown[] = [];
@@ -80,12 +141,23 @@ export async function resolveTurnConfig(
       }
       const servers = rawList.filter(isValidServer).map(normalizeServer);
       if (!servers.length) {
-        return { servers: [], note: "endpoint-error: no valid iceServers" };
+        return {
+          servers: [],
+          note: "endpoint-error: no valid iceServers",
+          error: "no valid iceServers",
+        };
       }
-      return { servers, note: `endpoint (${servers.length} servers)` };
+      return {
+        servers,
+        note: `${usingDefault ? "default-" : ""}endpoint (${servers.length} servers)`,
+      };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      return { servers: [], note: `endpoint-error: ${msg}` };
+      return {
+        servers: [],
+        note: `endpoint-error: ${msg}`,
+        error: msg,
+      };
     } finally {
       if (timer !== null) clearTimeout(timer);
     }

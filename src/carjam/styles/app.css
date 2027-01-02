@@ -1,6 +1,6 @@
 *, *::before, *::after { box-sizing: border-box; }
 
-:root,
+.app-root,
 .app-root[data-game-palette="crimson"] {
   --game-paper: #452428;
   --game-base: #66353b;
@@ -200,10 +200,23 @@ input, progress { accent-color: var(--primary); }
 }
 
 /* Workbench: a library rail above the board on phones, beside it on wide screens. */
+.app-root.embedded {
+  height: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 .app-root.mode-single {
   height: 100dvh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+.app-root.mode-single.embedded {
+  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -452,7 +465,7 @@ input, progress { accent-color: var(--primary); }
   cursor: pointer;
 }
 .app-root button:disabled { opacity: .58; cursor: not-allowed; }
-.btn-primary { color: var(--ink); background: var(--primary); border-color: var(--primary); }
+.btn-primary { color: var(--ink); background: var(--primary); border-color: var(--primary); box-shadow: none; background-image: none; }
 .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .btn-secondary { color: var(--text); background: var(--surface-muted); }
 .btn-secondary:hover:not(:disabled) { background: var(--surface-hover); }
@@ -686,6 +699,9 @@ input, progress { accent-color: var(--primary); }
 }
 
 @media (min-width: 900px) {
+  .cj-top-strip {
+    display: none;
+  }
   .ogs-shell-footer {
     width: min(94%, 1380px);
   }
@@ -741,6 +757,9 @@ input, progress { accent-color: var(--primary); }
     height: auto;
     min-height: 100dvh;
     overflow: visible;
+  }
+  .app-root.mode-single.embedded {
+    min-height: 100%;
   }
   .mode-single .carjam-workspace,
   .mode-single .single-mode,

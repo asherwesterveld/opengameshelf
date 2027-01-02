@@ -35,16 +35,15 @@ export function shareBase(isNative = native, href = location.href) {
   return "https://opengameshelf.org" + (path === "/index.html" ? "/" : path);
 }
 
-export function initNativeLinks(onUrl: (url: URL) => void): void {
-  if (!native || typeof window === "undefined") return;
+export function initNativeLinks(
+  onUrl: (url: URL) => void,
+  isNative = native,
+): void {
+  if (!isNative || typeof window === "undefined") return;
   const handle = (raw: string) => {
     try {
       const parsed = new URL(raw);
       if (parsed.hostname !== "opengameshelf.org") return;
-      if (parsed.pathname.startsWith("/carjam")) {
-        location.replace("/carjam.html" + parsed.search + parsed.hash);
-        return;
-      }
       onUrl(parsed);
     } catch {
       // ignore malformed incoming URLs

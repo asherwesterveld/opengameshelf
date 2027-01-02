@@ -288,9 +288,12 @@
 }
 
 /* Curtain & Result Cards */
-.ogs-expansion .ex-curtain {
+.ogs-expansion .ex-curtain,
+.ogs-expansion .privacy-veil {
   flex: 1;
   min-height: 200px;
+  margin: 0;
+  width: 100%;
   display: grid;
   align-content: center;
   justify-items: center;
@@ -309,6 +312,7 @@
 }
 
 .ogs-expansion .ex-curtain h3,
+.ogs-expansion .privacy-veil-title,
 .ogs-expansion .ex-result h3 {
   margin: 0;
   font-family: 'Fraunces', Georgia, serif;
@@ -317,18 +321,21 @@
   color: var(--text-primary, #f3efe6);
 }
 
-.ogs-expansion .ex-curtain h3:focus {
+.ogs-expansion .ex-curtain h3:focus,
+.ogs-expansion .privacy-veil-title:focus {
   outline: none;
 }
 
 .ogs-expansion .ex-curtain p,
+.ogs-expansion .privacy-veil-sub,
 .ogs-expansion .ex-result p {
   margin: 0;
   font-size: 13.5px;
   color: var(--text-secondary, #a5aba7);
 }
 
-.ogs-expansion .ex-seal {
+.ogs-expansion .ex-seal,
+.ogs-expansion .privacy-veil-seal {
   color: var(--game-ink, #c4b5ed);
   font-size: 32px;
   line-height: 1;

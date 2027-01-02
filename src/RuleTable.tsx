@@ -3,6 +3,7 @@ import { play as replay, rules } from "./engine/play";
 import { playTap } from "./shell/sound";
 import { GameFrame } from "./components/GameFrame";
 import { getGameMenu, registerGameMenu } from "./shell/gameMenu";
+import { pickEdgesAction, pickPebblesAction, pickPebblesMove } from "./shelf/ai";
 
 const PEBBLE_PRESETS: { label: string; banks: number[] }[] = [
   { label: "Classic 1-2-3", banks: [1, 2, 3] },
@@ -15,20 +16,28 @@ export function RuleTable({
   log,
   play,
   local = false,
+  vsAi = false,
+  mode,
 }: {
   kind: string;
   log: string;
   play?: (log: string) => void;
   local?: boolean;
+  vsAi?: boolean;
+  mode?: "local" | "solo";
 }) {
+  const aiMode = Boolean(vsAi || mode === "solo");
+  const effectiveLocal = local || aiMode;
   const [presetIdx, setPresetIdx] = useState(0);
   const [customBanks, setCustomBanks] = useState<number[]>(PEBBLE_PRESETS[0].banks);
   const [customTurn, setCustomTurn] = useState(0);
   const [hoverSpec, setHoverSpec] = useState<{ bank: number; take: number } | null>(null);
   const rematchHostRef = useRef<HTMLDivElement>(null);
+  const playRef = useRef(play);
+  playRef.current = play;
 
   const isBank = Boolean(rules[kind].bank);
-  const isCustomPebbles = isBank && local && presetIdx > 0;
+  const isCustomPebbles = isBank && effectiveLocal && presetIdx > 0;
   const result = replay(kind, log);
   if (!("board" in result)) throw Error();
 
@@ -42,8 +51,10 @@ export function RuleTable({
       : 0
     : result.winner;
   const activePlayer = turn % 2;
+  const isBotTurn = aiMode && !done && activePlayer === 1;
+  const canHumanAct = Boolean(play) && !isBotTurn;
 
-  const showPresets = isBank && local && !log && customTurn === 0;
+  const showPresets = isBank && effectiveLocal && !log && customTurn === 0;
 
   useEffect(() => {
     const current = getGameMenu();
@@ -53,8 +64,33 @@ export function RuleTable({
     });
   }, [kind]);
 
+  useEffect(() => {
+    if (!isBotTurn) return;
+    if (!isCustomPebbles && !playRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (isCustomPebbles) {
+        const { bank, take } = pickPebblesMove(customBanks);
+        playTap();
+        const next = [...customBanks];
+        next[bank] -= take;
+        setCustomBanks(next);
+        setCustomTurn((t) => t + 1);
+        setHoverSpec(null);
+      } else if (isBank) {
+        const action = pickPebblesAction(log);
+        playTap();
+        playRef.current?.(log + action);
+      } else {
+        const action = pickEdgesAction(log);
+        playTap();
+        playRef.current?.(log + action);
+      }
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [isBotTurn, isCustomPebbles, isBank, log, customBanks]);
+
   useLayoutEffect(() => {
-    if (!done || !local || isCustomPebbles) return;
+    if (!done || !effectiveLocal || isCustomPebbles) return;
     const host = rematchHostRef.current;
     const btn = document.getElementById("rematch");
     if (!host || !btn || !btn.parentElement || host.contains(btn)) return;
@@ -66,7 +102,11 @@ export function RuleTable({
         parent.insertBefore(btn, next && next.parentNode === parent ? next : null);
       }
     };
-  }, [done, local, isCustomPebbles]);
+  }, [done, effectiveLocal, isCustomPebbles]);
+
+  const p1Label = aiMode ? "You" : "P1";
+  const p2Label = aiMode ? "Bot" : "P2";
+  const modeLabel = aiMode ? "Solo · vs Bot" : local ? "Pass & play" : "By message";
 
   const statusNode = (
     <span
@@ -76,11 +116,19 @@ export function RuleTable({
     >
       {done
         ? winner
-          ? `Player ${winner} wins`
+          ? aiMode
+            ? winner === 1
+              ? "You win!"
+              : "Bot wins"
+            : `Player ${winner} wins`
           : "Draw"
-        : play
-          ? `Player ${1 + activePlayer} to move`
-          : "Waiting for a reply"}
+        : isBotTurn
+          ? "Bot thinking…"
+          : play
+            ? aiMode
+              ? "Your turn"
+              : `Player ${1 + activePlayer} to move`
+            : "Waiting for a reply"}
     </span>
   );
 
@@ -95,16 +143,16 @@ export function RuleTable({
             <span
               className={`game-status-pill${!done && activePlayer === 0 ? " active" : ""}`}
             >
-              ◆ P1
+              ◆ {p1Label}
             </span>
             <span
               className={`game-status-pill${!done && activePlayer === 1 ? " active" : ""}`}
             >
-              ● P2
+              ● {p2Label}
             </span>
           </div>
         }
-        modeLabel={local ? "Pass & play" : "By message"}
+        modeLabel={modeLabel}
         actions={
           done ? (
             isCustomPebbles ? (
@@ -119,13 +167,17 @@ export function RuleTable({
               >
                 Play again
               </button>
-            ) : local ? (
+            ) : effectiveLocal ? (
               <div className="rematch-host" ref={rematchHostRef} />
             ) : undefined
-          ) : play ? (
+          ) : canHumanAct ? (
             <span className="game-action-hint">
-              Player {1 + activePlayer} · choose stones from one bank
+              {aiMode
+                ? "Your turn · choose stones from one bank"
+                : `Player ${1 + activePlayer} · choose stones from one bank`}
             </span>
+          ) : isBotTurn ? (
+            <span className="game-action-hint">Bot is choosing a bank…</span>
           ) : undefined
         }
       >
@@ -190,6 +242,7 @@ export function RuleTable({
                           type="button"
                           style={{ gridColumn: bankIdx + 1 }}
                           aria-label={`Bank ${bankIdx + 1} · take ${take}`}
+                          disabled={isBotTurn}
                           onMouseEnter={() => setHoverSpec({ bank: bankIdx, take })}
                           onMouseLeave={() => setHoverSpec(null)}
                           onFocus={() => setHoverSpec({ bank: bankIdx, take })}
@@ -221,7 +274,7 @@ export function RuleTable({
                         style={{ gridColumn: i === 0 ? 1 : i < 3 ? 2 : 3 }}
                         aria-label={text}
                         id={"move" + i}
-                        disabled={!play}
+                        disabled={!canHumanAct}
                         onMouseEnter={() => setHoverSpec(spec)}
                         onMouseLeave={() => setHoverSpec(null)}
                         onFocus={() => setHoverSpec(spec)}
@@ -252,7 +305,7 @@ export function RuleTable({
           <span
             className={`game-status-pill${!done && activePlayer === 0 ? " active" : ""}`}
           >
-            ◆ P1 <strong>{totals[0]}</strong>
+            ◆ {p1Label} <strong>{totals[0]}</strong>
           </span>
           <span className="edge-vs" aria-hidden="true">
             vs
@@ -260,11 +313,11 @@ export function RuleTable({
           <span
             className={`game-status-pill${!done && activePlayer === 1 ? " active" : ""}`}
           >
-            ● P2 <strong>{totals[1]}</strong>
+            ● {p2Label} <strong>{totals[1]}</strong>
           </span>
         </div>
       }
-      modeLabel={local ? "Pass & play" : "By message"}
+      modeLabel={modeLabel}
       actions={
         !done && board.length > 0 ? (
           <>
@@ -272,7 +325,7 @@ export function RuleTable({
               id="move0"
               type="button"
               className="cta-primary edge-action-btn"
-              disabled={!play}
+              disabled={!canHumanAct}
               aria-label={result.options[0] || `Left · ${board[0]}`}
               onClick={() => {
                 playTap();
@@ -286,7 +339,7 @@ export function RuleTable({
                 id="move1"
                 type="button"
                 className="cta-primary edge-action-btn"
-                disabled={!play}
+                disabled={!canHumanAct}
                 aria-label={
                   result.options[1] || `Right · ${board[board.length - 1]}`
                 }
@@ -299,7 +352,7 @@ export function RuleTable({
               </button>
             )}
           </>
-        ) : done && local ? (
+        ) : done && effectiveLocal ? (
           <div className="rematch-host" ref={rematchHostRef} />
         ) : undefined
       }
@@ -315,7 +368,7 @@ export function RuleTable({
                 key={`${i}-${n}`}
                 type="button"
                 className={`market-card${choice >= 0 ? " edge-active" : ""}${isLeft ? " edge-left" : ""}${isRight ? " edge-right" : ""}`}
-                disabled={!play || choice < 0}
+                disabled={!canHumanAct || choice < 0}
                 aria-label={choice < 0 ? `Card ${n}` : result.options[choice]}
                 onClick={() => {
                   if (choice < 0) return;

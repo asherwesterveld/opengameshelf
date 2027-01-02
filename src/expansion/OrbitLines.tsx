@@ -1,30 +1,85 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import GameFrame from '../components/GameFrame';
 import { shareBase } from '../platform';
 import { playTap, playWin } from '../shell/sound';
 import { hapticTap } from '../shell/storage';
 import { boardColumns, Threads } from './Board';
-import { ORBITS, ORBIT_ROWS, newOrbit, markStar, inspectOrbit, checkOrbit } from './orbit';
+import {
+  ORBITS,
+  ORBIT_ROWS,
+  newOrbit,
+  markStar,
+  inspectOrbit,
+  checkOrbit,
+  type OrbitRow,
+} from './orbit';
 
 const letters = ['A', 'B', 'C', 'D'];
+const ORBIT_RULES_TEXT =
+  'Pick one light per column. Links can stay in the same row or move one row up or down. Match all row totals and the moon total.';
 
 type Challenge = Parameters<typeof newOrbit>[0];
+
+export type OrbitSaveData = {
+  level: number;
+  path: (OrbitRow | null)[];
+  checks: number;
+};
 
 export default function OrbitLines({
   challenge,
   finish,
   replay,
+  saved,
+  onSave,
+  onClearSave,
 }: {
   challenge: Challenge;
   finish: () => void;
   replay: () => void;
+  saved?: OrbitSaveData;
+  onSave?: (data: OrbitSaveData) => void;
+  onClearSave?: () => void;
 }) {
-  const [state, setState] = useState(() => newOrbit(challenge));
+  const [state, setState] = useState(() => {
+    const fresh = newOrbit(challenge);
+    if (
+      saved &&
+      saved.level === challenge.level &&
+      Array.isArray(saved.path) &&
+      saved.path.length === fresh.path.length
+    ) {
+      return {
+        ...fresh,
+        path: [...saved.path],
+        checks: typeof saved.checks === 'number' ? saved.checks : 0,
+      };
+    }
+    return fresh;
+  });
   const [shareStatus, setShareStatus] = useState<'ready' | 'copied' | 'manual'>('ready');
   const [sharePending, setSharePending] = useState(false);
   const copyBox = useRef<HTMLTextAreaElement>(null);
+  const onSaveRef = useRef(onSave);
+  const onClearSaveRef = useRef(onClearSave);
+  onSaveRef.current = onSave;
+  onClearSaveRef.current = onClearSave;
 
   const { level, name, sky, rows, moons } = challenge;
+
+  useEffect(() => {
+    if (state.solved) {
+      onClearSaveRef.current?.();
+    } else if (state.path.some((r) => r !== null)) {
+      onSaveRef.current?.({
+        level,
+        path: [...state.path],
+        checks: state.checks,
+      });
+    } else if (state.checks === 0) {
+      onClearSaveRef.current?.();
+    }
+  }, [level, state]);
   const { filled, broken, rowCounts, moons: moonCount } = inspectOrbit(state);
   const columns = state.path.length;
   const next = ORBITS.find(({ level: n }) => n === level + 1);
@@ -64,7 +119,17 @@ export default function OrbitLines({
     }
   }
 
-  const menu = useMemo(() => ({ onNewGame: replay }), [replay]);
+  const menu = useMemo(
+    () => ({
+      title: 'Orbit Lines',
+      rulesText: ORBIT_RULES_TEXT,
+      onNewGame: () => {
+        onClearSaveRef.current?.();
+        replay();
+      },
+    }),
+    [replay],
+  );
 
   const status = (
     <div className="ex-orbit-status">
@@ -158,6 +223,7 @@ export default function OrbitLines({
         onClick={() => {
           hapticTap();
           playTap();
+          onClearSaveRef.current?.();
           replay();
         }}
       >

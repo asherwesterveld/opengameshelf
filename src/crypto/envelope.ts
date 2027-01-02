@@ -72,6 +72,9 @@ const GAME_CODES = [
   "edges",
   "duel",
   "salvo",
+  "connect4",
+  "chess",
+  "cornerstone",
 ] as const;
 
 const FLAG_VAULT_A = 1 << 0;

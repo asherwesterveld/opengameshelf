@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import { Table } from "../App";
 import { RuleTable } from "../RuleTable";
+import Connect4Game from "../games/connect4/Connect4Game";
+import ChessGame from "../games/chess/ChessGame";
+import CornerstoneGame from "../games/cornerstone/CornerstoneGame";
 import { play as match, rules } from "../engine/play";
 import { isNativePlatform, shareBase } from "../platform";
 import { canShare, shareFile, shareTurn } from "../share";
@@ -30,6 +33,7 @@ import {
   clear,
   epoch,
   fail,
+  saves,
   setRoot,
   setTransport,
   show,
@@ -105,7 +109,12 @@ export function liveRoom(
   const classic = id === "triplet";
   const isDuel = id === "duel";
   const isSalvo = id === "salvo";
-  const multi = id === "race" || id === "dice";
+  const isConnect4 = id === "connect4";
+  const isChess = id === "chess";
+  const isCornerstone = id === "cornerstone";
+  const isSelfManaged =
+    isDuel || isSalvo || isConnect4 || isChess || isCornerstone;
+  const multi = id === "race" || id === "dice" || isCornerstone;
   const maxSeats = multi ? Math.min(4, Math.max(2, opts.seats ?? 2)) : 2;
   const step = id === "dice" ? 6 : 1;
   const title = classic
@@ -311,6 +320,64 @@ export function liveRoom(
           deps.salvo("live", { host: isHost, transport: t });
           return;
         }
+        if (isConnect4) {
+          show("<div class=play><div id=panel></div></div>");
+          const r = createRoot($("panel"));
+          setRoot(r);
+          r.render(
+            createElement(Connect4Game, {
+              mode: "live",
+              host: isHost,
+              transport: t,
+              onDone: () => saves.finish("connect4"),
+            }),
+          );
+          return;
+        }
+        if (isChess) {
+          show("<div class=play><div id=panel></div></div>");
+          const r = createRoot($("panel"));
+          setRoot(r);
+          r.render(
+            createElement(ChessGame, {
+              mode: "live",
+              host: isHost,
+              transport: t,
+              onDone: () => saves.finish("chess"),
+            }),
+          );
+          return;
+        }
+        if (isCornerstone) {
+          if (isHost) {
+            seats = Math.max(2, 1 + joinedPeers.length);
+            joinedPeers.slice(0, seats - 1).forEach((peerId, idx) => {
+              void t.send(
+                {
+                  type: "start",
+                  seats,
+                  seatIndex: idx + 1,
+                  log: "",
+                } satisfies LiveMessage,
+                peerId,
+              );
+            });
+          }
+          show("<div class=play><div id=panel></div></div>");
+          const r = createRoot($("panel"));
+          setRoot(r);
+          r.render(
+            createElement(CornerstoneGame, {
+              mode: "live",
+              seats,
+              seatIndex: isHost ? 0 : mySeat,
+              host: isHost,
+              transport: t,
+              onDone: () => saves.finish("cornerstone"),
+            }),
+          );
+          return;
+        }
         if (isHost) {
           seats = multi ? Math.max(2, 1 + joinedPeers.length) : 2;
           joinedPeers.slice(0, seats - 1).forEach((peerId, idx) => {
@@ -425,7 +492,7 @@ export function liveRoom(
         }
       });
 
-      if (!isDuel && !isSalvo) {
+      if (!isSelfManaged) {
         t.onMessage((payload) => {
           if (epoch !== token || !isLiveMsg(payload)) return;
           if (payload.type === "start" && !isHost && !started) {
@@ -438,9 +505,18 @@ export function liveRoom(
           if (payload.type === "move" && started && validate(payload.log)) {
             log = payload.log;
             draw();
-            if (isHost && seats > 2) {
+            if (isHost && seats > 2 && t.kind !== "ble") {
               void t.send({ type: "move", log } satisfies LiveMessage);
             }
+          }
+        });
+      } else if (isCornerstone && !isHost) {
+        t.onMessage((payload) => {
+          if (epoch !== token || started || !isLiveMsg(payload)) return;
+          if (payload.type === "start") {
+            seats = payload.seats;
+            mySeat = payload.seatIndex;
+            startMatch();
           }
         });
       } else if (!isHost) {
@@ -477,7 +553,12 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
   const classic = id === "triplet";
   const isDuel = id === "duel";
   const isSalvo = id === "salvo";
-  const multi = id === "race" || id === "dice";
+  const isConnect4 = id === "connect4";
+  const isChess = id === "chess";
+  const isCornerstone = id === "cornerstone";
+  const isSelfManaged =
+    isDuel || isSalvo || isConnect4 || isChess || isCornerstone;
+  const multi = id === "race" || id === "dice" || isCornerstone;
   const maxSeats = multi ? Math.min(4, Math.max(2, seatsRequested || 2)) : 2;
   const step = id === "dice" ? 6 : 1;
   const title = classic
@@ -521,6 +602,64 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
       }
       if (isSalvo) {
         deps.salvo("live", { host: isHost, transport: t });
+        return;
+      }
+      if (isConnect4) {
+        show("<div class=play><div id=panel></div></div>");
+        const r = createRoot($("panel"));
+        setRoot(r);
+        r.render(
+          createElement(Connect4Game, {
+            mode: "live",
+            host: isHost,
+            transport: t,
+            onDone: () => saves.finish("connect4"),
+          }),
+        );
+        return;
+      }
+      if (isChess) {
+        show("<div class=play><div id=panel></div></div>");
+        const r = createRoot($("panel"));
+        setRoot(r);
+        r.render(
+          createElement(ChessGame, {
+            mode: "live",
+            host: isHost,
+            transport: t,
+            onDone: () => saves.finish("chess"),
+          }),
+        );
+        return;
+      }
+      if (isCornerstone) {
+        if (isHost) {
+          seats = Math.max(2, 1 + joinedPeers.length);
+          joinedPeers.slice(0, seats - 1).forEach((peerId, idx) => {
+            void t.send(
+              {
+                type: "start",
+                seats,
+                seatIndex: idx + 1,
+                log: "",
+              } satisfies LiveMessage,
+              peerId,
+            );
+          });
+        }
+        show("<div class=play><div id=panel></div></div>");
+        const r = createRoot($("panel"));
+        setRoot(r);
+        r.render(
+          createElement(CornerstoneGame, {
+            mode: "live",
+            seats,
+            seatIndex: isHost ? 0 : mySeat,
+            host: isHost,
+            transport: t,
+            onDone: () => saves.finish("cornerstone"),
+          }),
+        );
         return;
       }
       if (isHost) {
@@ -610,7 +749,7 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
       }
     });
 
-    if (!isDuel && !isSalvo) {
+    if (!isSelfManaged) {
       t.onMessage((payload) => {
         if (epoch !== token || !isLiveMsg(payload)) return;
         if (payload.type === "start" && !isHost && !started) {
@@ -623,9 +762,18 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
         if (payload.type === "move" && started && validate(payload.log)) {
           log = payload.log;
           draw();
-          if (isHost && seats > 2) {
+          if (isHost && seats > 2 && t.kind !== "ble") {
             void t.send({ type: "move", log } satisfies LiveMessage);
           }
+        }
+      });
+    } else if (isCornerstone && !isHost) {
+      t.onMessage((payload) => {
+        if (epoch !== token || started || !isLiveMsg(payload)) return;
+        if (payload.type === "start") {
+          seats = payload.seats;
+          mySeat = payload.seatIndex;
+          startMatch();
         }
       });
     } else if (!isHost) {

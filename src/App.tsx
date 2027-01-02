@@ -4,6 +4,7 @@ import { classicPoints, classicRows, match } from "./engine/games";
 import { playRoll, playTap } from "./shell/sound";
 import { GameFrame } from "./components/GameFrame";
 import { getGameMenu, registerGameMenu } from "./shell/gameMenu";
+import { evaluateDiceHold, pickDiceCategory, pickRaceRoll } from "./shelf/ai";
 const roll = () => Math.floor(Math.random() * 6) + 1;
 export const rows = classicRows;
 
@@ -58,6 +59,8 @@ export function Table({
   hand,
   onHand,
   local = false,
+  vsAi = false,
+  mode,
 }: {
   seats?: number;
   kind: "race" | "dice";
@@ -66,12 +69,19 @@ export function Table({
   onHand?: (h: Hand) => void;
   play?: (s: string) => void;
   local?: boolean;
+  vsAi?: boolean;
+  mode?: "local" | "solo";
 }) {
+  const aiMode = Boolean(vsAi || mode === "solo");
+  const effectiveLocal = local || aiMode;
   const [dice, setDice] = useState<number[]>(hand?.dice ?? []),
     [held, setHeld] = useState<boolean[]>(hand?.held ?? Array(5).fill(false)),
     [rolls, setRolls] = useState(hand?.rolls ?? 0);
   const hvSlotHostRef = useRef<HTMLDivElement>(null);
   const rematchHostRef = useRef<HTMLDivElement>(null);
+  const prevLogRef = useRef(log);
+  const playRef = useRef(play);
+  playRef.current = play;
 
   const state = match(kind, log, seats);
   const p = state.turn % seats;
@@ -83,6 +93,28 @@ export function Table({
   const best = Math.max(...totals);
   const leaders = totals.flatMap((v, i) => (v === best ? [i + 1] : []));
   const active = !done && !!play;
+  const isBotTurn = aiMode && active && p >= 1;
+  const canHumanAct = active && !isBotTurn;
+
+  const seatShort = (i: number) =>
+    aiMode ? (i === 0 ? "You" : seats === 2 ? "Bot" : `Bot ${i}`) : `P${i + 1}`;
+  const seatLong = (i: number) =>
+    aiMode
+      ? i === 0
+        ? "You"
+        : seats === 2
+          ? "Bot"
+          : `Bot ${i}`
+      : `Player ${i + 1}`;
+
+  useEffect(() => {
+    if (prevLogRef.current !== log) {
+      prevLogRef.current = log;
+      setDice(hand?.dice ?? []);
+      setHeld(hand?.held ?? Array(5).fill(false));
+      setRolls(hand?.rolls ?? 0);
+    }
+  }, [log, hand]);
 
   useEffect(() => {
     const current = getGameMenu();
@@ -91,6 +123,56 @@ export function Table({
       rulesText: kind === "race" ? RACE_RULES_TEXT : DICE_RULES_TEXT,
     });
   }, [kind]);
+
+  useEffect(() => {
+    if (!isBotTurn) return;
+    if (kind === "race") {
+      const timer = window.setTimeout(() => {
+        playRoll();
+        playRef.current?.(log + pickRaceRoll());
+      }, 450);
+      return () => window.clearTimeout(timer);
+    }
+
+    const openCats = Array.from({ length: classicRows.length }, (_, i) => i).filter(
+      (i) => !(i in cards[p]),
+    );
+    if (openCats.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      if (rolls === 0 || dice.length !== 5) {
+        playRoll();
+        const nextDice = Array.from({ length: 5 }, () => roll());
+        setDice(nextDice);
+        setHeld(Array(5).fill(false));
+        setRolls(1);
+        return;
+      }
+      if (rolls < 3) {
+        const evalRes = evaluateDiceHold(
+          dice,
+          3 - rolls,
+          openCats,
+          upperTotals[p],
+        );
+        if (evalRes.hold.every(Boolean)) {
+          playTap();
+          playRef.current?.(log + evalRes.category.toString(36) + dice.join(""));
+          return;
+        }
+        playRoll();
+        const nextDice = dice.map((v, i) => (evalRes.hold[i] ? v : roll()));
+        setHeld(evalRes.hold);
+        setDice(nextDice);
+        setRolls((r) => r + 1);
+        return;
+      }
+      const cat = pickDiceCategory(dice, openCats, upperTotals[p]);
+      playTap();
+      playRef.current?.(log + cat.toString(36) + dice.join(""));
+    }, 340);
+    return () => window.clearTimeout(timer);
+  }, [isBotTurn, kind, log, rolls, dice, cards, p, upperTotals]);
 
   useLayoutEffect(() => {
     const restored: { el: HTMLElement; parent: HTMLElement; next: Node | null }[] = [];
@@ -106,7 +188,7 @@ export function Table({
         }
       }
     }
-    if (done && local) {
+    if (done && effectiveLocal) {
       const rHost = rematchHostRef.current;
       const rematchBtn = document.getElementById("rematch");
       if (rHost && rematchBtn && rematchBtn.parentElement && !rHost.contains(rematchBtn)) {
@@ -126,7 +208,7 @@ export function Table({
         }
       }
     };
-  }, [kind, done, local]);
+  }, [kind, done, effectiveLocal]);
 
   const commitScore = (i: number) => {
     playTap();
@@ -173,9 +255,9 @@ export function Table({
                 key={j}
                 type="button"
                 id={"score" + i}
-                aria-label={`${label}, Player ${j + 1}${option ? `, score ${preview}` : filled ? `, scored ${c[i]}` : ""}`}
+                aria-label={`${label}, ${seatLong(j)}${option ? `, score ${preview}` : filled ? `, scored ${c[i]}` : ""}`}
                 className={`hv-cell${option ? " option" : ""}${filled ? " filled" : ""}`}
-                disabled={!active || !rolls || filled}
+                disabled={!canHumanAct || !rolls || filled}
                 onClick={() => commitScore(i)}
               >
                 {option ? `+${preview}` : filled ? c[i] : ""}
@@ -186,7 +268,7 @@ export function Table({
             <span
               key={j}
               className={`hv-cell hv-cell-passive${filled ? " filled" : ""}`}
-              aria-label={`${label}, Player ${j + 1}${filled ? `, scored ${c[i]}` : ", open"}`}
+              aria-label={`${label}, ${seatLong(j)}${filled ? `, scored ${c[i]}` : ", open"}`}
             >
               {filled ? c[i] : ""}
             </span>
@@ -210,11 +292,23 @@ export function Table({
             {done ? (
               <span id="winner">
                 {leaders.length > 1
-                  ? "Draw · players " + leaders.join(", ")
-                  : `Player ${leaders[0]} wins!`}
+                  ? aiMode
+                    ? "Draw · " + leaders.map((n) => seatShort(n - 1)).join(" & ")
+                    : "Draw · players " + leaders.join(", ")
+                  : aiMode
+                    ? leaders[0] === 1
+                      ? "You win!"
+                      : `${seatLong(leaders[0] - 1)} wins!`
+                    : `Player ${leaders[0]} wins!`}
               </span>
+            ) : isBotTurn ? (
+              `${seatLong(p)} rolling…`
             ) : active ? (
-              local ? `Player ${p + 1} to move` : `Your turn · Player ${p + 1}`
+              aiMode
+                ? "Your turn"
+                : local
+                  ? `Player ${p + 1} to move`
+                  : `Your turn · Player ${p + 1}`
             ) : (
               "Waiting for a reply"
             )}
@@ -230,27 +324,28 @@ export function Table({
                 <span className="race-pill-mark" aria-hidden="true">
                   {RACE_SYMBOLS[i]}
                 </span>
-                <span>P{i + 1}</span>
+                <span>{seatShort(i)}</span>
                 <strong>{v || 0}</strong>
               </span>
             ))}
           </div>
         }
-        modeLabel={local ? "Pass & play" : "By message"}
+        modeLabel={aiMode ? "Solo · vs Bot" : local ? "Pass & play" : "By message"}
         actions={
           active ? (
             <button
               id="roll"
               type="button"
               className="cta-primary"
+              disabled={isBotTurn}
               onClick={() => {
                 playRoll();
                 play?.(log + roll());
               }}
             >
-              Roll die
+              {isBotTurn ? `${seatLong(p)} rolling…` : "Roll die"}
             </button>
-          ) : done && local ? (
+          ) : done && effectiveLocal ? (
             <div className="rematch-host" ref={rematchHostRef} />
           ) : undefined
         }
@@ -258,7 +353,7 @@ export function Table({
         <Race
           totals={totals}
           log={log}
-          play={active ? () => play?.(log + roll()) : undefined}
+          play={canHumanAct ? () => play?.(log + roll()) : undefined}
         />
       </GameFrame>
     );
@@ -275,21 +370,24 @@ export function Table({
           {done ? (
             <span id="winner">
               {leaders.length > 1
-                ? `Draw · P${leaders.join(" & P")} (${best})`
-                : `P${leaders[0]} wins · ${best}`}
+                ? `Draw · ${leaders.map((n) => seatShort(n - 1)).join(" & ")} (${best})`
+                : aiMode
+                  ? `${leaders[0] === 1 ? "You win" : `${seatLong(leaders[0] - 1)} wins`} · ${best}`
+                  : `P${leaders[0]} wins · ${best}`}
             </span>
           ) : (
             totals.map((score, i) => (
               <span key={i} className="hv-score-slot">
                 {i > 0 && <span className="hv-vs">vs</span>}
                 <span className={`hv-player-pill${!done && p === i ? " active" : ""}`}>
-                  <span className="hv-p-label">P{i + 1}</span>
+                  <span className="hv-p-label">{seatShort(i)}</span>
                   <strong className="hv-p-score">{score}</strong>
                 </span>
               </span>
             ))
           )}
         </div>
+        {aiMode && <span className="game-status-mode">Solo · vs Bot</span>}
       </div>
 
       <div className={`hv-board${seats > 2 ? " hv-multi" : ""}`}>
@@ -333,7 +431,7 @@ export function Table({
         </div>
       </div>
 
-      {!local && log && (
+      {!effectiveLocal && log && (
         <div className="last-hand hv-last-hand">
           <span>
             P{((state.turn - 1) % seats) + 1} · {rows[parseInt(log.at(-6)!, 36)].split(" ·")[0]}
@@ -366,6 +464,7 @@ export function Table({
                     id={"die" + i}
                     aria-label={`Die ${i + 1}: ${v}, ${held[i] ? "release" : "hold"}`}
                     aria-pressed={!!held[i]}
+                    disabled={isBotTurn}
                     className={held[i] ? "" : "alt"}
                     onClick={() => {
                       const next = [...held];
@@ -382,7 +481,7 @@ export function Table({
             <button
               id="roll"
               className="cta-primary hv-roll-btn"
-              disabled={rolls === 3}
+              disabled={rolls === 3 || isBotTurn}
               onClick={() => {
                 playRoll();
                 const nextDice = Array.from({ length: 5 }, (_, i) =>
@@ -393,7 +492,9 @@ export function Table({
                 setRolls(rolls + 1);
               }}
             >
-              {rolls < 3 ? (
+              {isBotTurn ? (
+                <span>{seatLong(p)} playing…</span>
+              ) : rolls < 3 ? (
                 <>
                   <span>Roll dice</span>
                   <span className="hv-roll-badge" aria-label={`${rollsLeft} rolls left`}>
@@ -408,7 +509,7 @@ export function Table({
         </div>
       )}
 
-      {done && local && (
+      {done && effectiveLocal && (
         <div className="hv-dock">
           <div className="game-action-bar hv-action-bar" ref={rematchHostRef} />
         </div>

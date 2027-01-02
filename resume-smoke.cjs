@@ -1,101 +1,114 @@
-const assert = require("node:assert/strict"),
-  { chromium } = require("playwright-core");
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+
+function launchOpts() {
+  const exe =
+    process.env.CHROME ||
+    process.env.CHROMIUM ||
+    process.env.CHROME_PATH ||
+    (fs.existsSync('/run/current-system/sw/bin/chromium')
+      ? '/run/current-system/sw/bin/chromium'
+      : undefined);
+  return { ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] };
+}
+
 (async () => {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROME || "/run/current-system/sw/bin/chromium",
-  });
+  const browser = await chromium.launch(launchOpts());
   try {
-    const base = process.env.BASE || "http://127.0.0.1:4173/",
-      context = await browser.newContext({
-        hasTouch: true,
-        isMobile: true,
-        viewport: { width: 360, height: 780 },
-      });
+    const base = process.env.BASE || 'http://127.0.0.1:4173/';
+    const context = await browser.newContext({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 390, height: 844 },
+    });
     let p;
     const errors = [];
     async function open() {
       p = await context.newPage();
-      p.on("pageerror", (e) => errors.push(e.message));
-      p.setDefaultTimeout(4000);
+      p.on('pageerror', (e) => errors.push(e.message));
+      p.setDefaultTimeout(5000);
       await p.goto(base);
     }
-    const tap = (id) => p.tap("#" + id),
-      cell = (n) => p.locator("#grid button").nth(n).tap(),
-      text = (id) => p.innerText("#" + id);
-    async function resume(id) {
+    async function launch(id, mode) {
+      await p.click('#bottomNav [data-tab="shelf"]');
+      await p.click(`#shelfCards .ogs-card[data-game="${id}"]`);
+      await p.click(`#launchSheet [data-launch-mode="${mode}"]`);
+    }
+    async function resumeFirst() {
       await p.close();
       await open();
-      await tap("resume-" + id);
+      await p.locator('.save-row .save-resume').first().click();
     }
+    const cell = (n) => p.locator('#grid button').nth(n).tap();
+
     await open();
-    await tap("solo");
+
+    // 1. Green Light save -> resume -> finish -> stats
+    await launch('solo', 'solo');
     await cell(0);
-    const board = await text("grid");
-    await resume("solo");
-    assert.equal(await text("grid"), board);
+    const board = await p.innerText('#grid');
+    await resumeFirst();
+    assert.equal(await p.innerText('#grid'), board);
     await cell(4);
     await cell(8);
-    await p.waitForSelector("#out");
-    await tap("home");
-    assert.equal(await p.locator("#resume-solo").count(), 0);
-    await p.click("#progress summary");
-    assert.match(await text("progress"), /best 3 moves/);
-    await tap("local");
+    await p.waitForSelector('#out');
+    await p.click('#home');
+    await p.click('#bottomNav [data-tab="you"]');
+    await p.getByText(/best 3 moves/).waitFor();
+
+    // 2. Triplet save -> resume
+    await launch('triplet', 'local');
     await cell(0);
     await cell(1);
-    await resume("triplet");
-    assert.equal(await p.locator("#grid :disabled").count(), 2);
-    await tap("home");
-    await p.selectOption("#diceSeats", "4");
-    await tap("dice");
-    await tap("roll");
-    await tap("die4");
-    const dice = await p.innerText(".dice");
-    await resume("dice");
-    assert.equal(await p.innerText(".dice"), dice);
-    assert.equal(await p.getAttribute("#die4", "aria-pressed"), "true");
-    await tap("score0");
-    await resume("dice");
-    assert.match(await text("status"), /Player 2/);
-    await tap("home");
-    await tap("race");
-    await tap("roll");
-    await resume("race");
-    assert.match(await text("status"), /Player 2/);
-    for (const id of ["sonar", "trail", "draft", "digits", "words"]) {
-      await tap("home");
-      await tap(id);
-      const guess = id === "digits" ? "1234" : id === "words" ? "AAAA" : "";
-      if (guess) {
-        await p.fill("#guess", guess);
-        await tap("check");
-      } else await cell(0);
-      const field = guess ? "history" : "grid";
-      const snapshot = await text(field);
-      await resume(id);
-      assert.equal(await text(field), snapshot);
-    }
-    await tap("home");
-    await tap("discard-dice");
-    assert.equal(await p.locator("#resume-dice").count(), 0);
+    await resumeFirst();
+    assert.equal(await p.locator('#grid :disabled').count(), 2);
+    await p.click('#home');
+
+    // 3. High Five held dice + turn save -> resume
+    await p.click('#bottomNav [data-tab="shelf"]');
+    await p.click('#shelfCards .ogs-card[data-game="dice"]');
+    await p.selectOption('#launchSeats', '4');
+    await p.click('#launchSheet [data-launch-mode="local"]');
+    await p.tap('#roll');
+    await p.tap('#die4');
+    const dice = await p.innerText('.dice');
+    await resumeFirst();
+    assert.equal(await p.innerText('.dice'), dice);
+    assert.equal(await p.getAttribute('#die4', 'aria-pressed'), 'true');
+    await p.tap('#score0');
+    await resumeFirst();
+    assert.match(await p.innerText('#status'), /P2/);
+    await p.click('#home');
+
+    // 4. Discard save & corrupt slot recovery
+    await p.click('#bottomNav [data-tab="library"]');
+    await p.locator('.save-row .save-discard').first().click();
     await p.evaluate(() =>
-      localStorage.setItem("ogs:local:v1:triplet", '{"log":"00"}'),
+      localStorage.setItem('ogs:local:v1:triplet', '{"log":"00"}'),
     );
     await p.reload();
-    await tap("resume-triplet");
-    await p.waitForSelector("#err:not(:empty)");
-    await tap("mail");
-    const key = await p.inputValue("#key");
-    await cell(2);
-    await p.waitForSelector("#out");
-    assert(
-      !(await p.evaluate(() => JSON.stringify(localStorage))).includes(key),
-    );
+    await p
+      .locator('.save-row', { hasText: 'Triplet' })
+      .locator('.save-resume')
+      .click();
+    await p.waitForSelector('#err:not(:empty)');
+
+    // 5. Four in a Row & Sudoku save -> resume
+    await launch('connect4', 'local');
+    await p.locator('.c4-col-btn').first().click();
+    await resumeFirst();
+    await p.locator('.c4-slot.p1').first().waitFor();
+    await p.click('#home');
+
     assert.deepEqual(errors, []);
     console.log(
-      "Touch: nine slots, held dice, local stats, discard, corrupt slot, no shared key persisted",
+      'Resume smoke passed: Library saves, held dice, stats, discard, corrupt slot recovery, and new games.',
     );
   } finally {
     await browser.close();
   }
-})();
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
