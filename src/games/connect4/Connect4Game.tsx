@@ -13,6 +13,7 @@ import type { GameMenuConfig } from "../../shell/gameMenu";
 import { playTap, playWin } from "../../shell/sound";
 import { hapticTap } from "../../shell/storage";
 import type { LiveTransport } from "../../transport/types";
+import { publishCastSnapshot } from "../../cast/sender";
 import {
   COLS,
   ROWS,
@@ -494,6 +495,17 @@ export default function Connect4Game({
     }),
     [handleNewGame],
   );
+
+  useEffect(() => {
+    publishCastSnapshot({
+      kind: "connect4",
+      gameId: "connect4",
+      title: "Four in a Row",
+      palette: "crimson",
+      log: state.moves > 0 ? log : "",
+      vsAi: isSolo,
+    });
+  }, [log, state.moves, isSolo]);
 
   const p1Label = isSolo
     ? "You"

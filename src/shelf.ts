@@ -53,6 +53,12 @@ import {
 } from "./crypto/envelope";
 import { initNativeLinks } from "./platform";
 import {
+  clearCastGame,
+  publishCastSnapshot,
+  syncNativeCastAppId,
+} from "./cast/sender";
+import { readUserPrefs } from "./shell/storage";
+import {
   $,
   bumpEpoch,
   checkpoint,
@@ -112,6 +118,13 @@ function enter(id: string, seed?: number) {
   document.title = title + " · Open Game Shelf";
   document.body.dataset.gamePalette = gameDef?.palette || "gold";
   $("gameStripTitle").textContent = title;
+  publishCastSnapshot({
+    kind: "generic",
+    gameId: id,
+    title,
+    palette: gameDef?.palette || "gold",
+    status: "In progress",
+  });
   const openRules = () => {
     const override = getGameMenu();
     openRulesSheet(override?.title || title, override?.rulesText || rulesCopy);
@@ -659,6 +672,7 @@ function tableV2(id: string, fragment?: string, passphraseOverride?: string) {
 function home() {
   const wasInGame = document.body.classList.contains("in-game");
   clear();
+  clearCastGame();
   closeAllSheets();
   try {
     if (gameAt(location.pathname)) history.pushState(null, "", "/");
@@ -1055,6 +1069,7 @@ function route() {
 }
 
 window.onpopstate = route;
+syncNativeCastAppId(readUserPrefs().castAppId || "");
 initNativeLinks((url) => {
   try {
     history.replaceState(null, "", url.pathname + url.search + url.hash);

@@ -13,6 +13,7 @@ import { registerGameMenu } from "../shell/gameMenu";
 import { playTap, playWin } from "../shell/sound";
 import { hapticTap } from "../shell/storage";
 import { pickTripletMove } from "./ai";
+import { publishCastSnapshot } from "../cast/sender";
 import {
   $,
   bumpEpoch,
@@ -90,6 +91,13 @@ export function board(
   play: (next: string) => void,
 ) {
   const s = replay(log);
+  publishCastSnapshot({
+    kind: "triplet",
+    gameId: "triplet",
+    title: "Triplet",
+    palette: "rust",
+    log,
+  });
   const turnP = log.length % 2;
   const bar = document.getElementById("tripletTurn");
   if (bar) {

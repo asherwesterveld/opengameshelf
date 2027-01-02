@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 export default defineConfig({
   base: "/",
-  build: { rollupOptions: { input: ["index.html", "carjam.html"] } },
+  build: { rollupOptions: { input: ["index.html", "carjam.html", "cast-receiver.html"] } },
   plugins: [
     react(),
     {
