@@ -22,7 +22,9 @@ import {
   readUserPrefs,
   saveLibraryPrefs,
   saveUserPrefs,
+  type ShelfSort,
 } from "./storage";
+import { SHELF_SORT_OPTIONS, sortGames } from "./sort";
 
 export type TabId = "library" | "shelf" | "you";
 
@@ -350,9 +352,31 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
   }
 }
 
+function getPlayCounts(): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const g of GAME_LIST) {
+    if (g.id === "car") {
+      try {
+        const carStats = JSON.parse(
+          localStorage.getItem("ogs:carjam:stats") || "null",
+        );
+        if (carStats && Number.isSafeInteger(carStats.solved) && carStats.solved > 0) {
+          counts[g.id] = carStats.solved;
+        }
+      } catch {
+        // ignore storage errors
+      }
+      continue;
+    }
+    const { count } = saves.stats(g.id);
+    if (count > 0) counts[g.id] = count;
+  }
+  return counts;
+}
+
 function getFilteredGames(prefs: ReturnType<typeof readLibraryPrefs>): GameDef[] {
   const terms = prefs.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return GAME_LIST.filter((g) => {
+  const filtered = GAME_LIST.filter((g) => {
     if (prefs.category && g.category !== prefs.category) return false;
     if (prefs.favoritesOnly && !prefs.favorites.includes(g.id)) return false;
     if (!available(g.action, prefs.mode, Number(prefs.players), native)) {
@@ -364,6 +388,12 @@ function getFilteredGames(prefs: ReturnType<typeof readLibraryPrefs>): GameDef[]
     }
     return true;
   });
+  return sortGames(
+    filtered,
+    prefs.sort ?? "featured",
+    new Set(prefs.favorites),
+    prefs.sort === "played" ? getPlayCounts() : undefined,
+  );
 }
 
 function openFilterSheet(cb: ShellCallbacks) {
@@ -632,7 +662,12 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
     </div>
     <div class="shelf-count-row">
       <span id="shelfCount">${filtered.length} ${filtered.length === 1 ? "game" : "games"}</span>
-      ${sheetActive || prefs.mode !== "all" || prefs.q ? '<button type="button" id="shelfClearAll" class="link-gold">Clear filters</button>' : ""}
+      <div class="shelf-count-actions">
+        ${sheetActive || prefs.mode !== "all" || prefs.q ? '<button type="button" id="shelfClearAll" class="link-gold">Clear filters</button>' : ""}
+        <select id="shelfSort" class="shelf-sort-select" aria-label="Sort games">
+          ${SHELF_SORT_OPTIONS.map((o) => `<option value="${o.id}"${(prefs.sort ?? "featured") === o.id ? " selected" : ""}>${o.label}</option>`).join("")}
+        </select>
+      </div>
     </div>
     <div id="shelfCards" class="ogs-grid"></div>
     <div id="shelfEmpty" class="empty-card" hidden><p>No games match your filters.</p></div>
@@ -654,6 +689,10 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
     btn.setAttribute("aria-pressed", String(isFav));
     btn.textContent = isFav ? "★" : "☆";
     btn.setAttribute("aria-label", `${isFav ? "Remove" : "Favorite"} ${g.title}`);
+    if (p.sort === "favorites") {
+      renderShelfCards(getFilteredGames(p), new Set(p.favorites));
+      return;
+    }
     if (p.favoritesOnly && !isFav) {
       const nextCard = card.nextElementSibling as HTMLElement | null;
       const prevCard = card.previousElementSibling as HTMLElement | null;
@@ -710,6 +749,15 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
       cb.rerender();
     };
   }
+  const sortSelect = $<HTMLSelectElement>("shelfSort");
+  sortSelect.onchange = () => {
+    hapticTap();
+    const p = readLibraryPrefs();
+    p.sort = sortSelect.value as ShelfSort;
+    saveLibraryPrefs(p);
+    renderShelfCards(getFilteredGames(p), new Set(p.favorites));
+  };
+
   const clearBtn = document.getElementById("shelfClearAll");
   if (clearBtn) {
     clearBtn.onclick = () => {

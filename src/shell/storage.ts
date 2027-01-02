@@ -1,3 +1,12 @@
+export type ShelfSort =
+  | "featured"
+  | "az"
+  | "za"
+  | "favorites"
+  | "played"
+  | "category"
+  | "players";
+
 export type LibraryPrefs = {
   mode: string;
   q: string;
@@ -5,6 +14,7 @@ export type LibraryPrefs = {
   players: string;
   favoritesOnly: boolean;
   favorites: string[];
+  sort?: ShelfSort;
 };
 
 export type UserPrefs = {
@@ -19,6 +29,15 @@ export type UserPrefs = {
 const LIB_KEY = "ogs:library:v1";
 const PREFS_KEY = "ogs:prefs:v1";
 const VALID_MODES = new Set(["all", "solo", "local", "mail", "live", "ble"]);
+const VALID_SORTS = new Set<ShelfSort>([
+  "featured",
+  "az",
+  "za",
+  "favorites",
+  "played",
+  "category",
+  "players",
+]);
 
 export function readLibraryPrefs(): LibraryPrefs {
   const fresh: LibraryPrefs = {
@@ -28,6 +47,7 @@ export function readLibraryPrefs(): LibraryPrefs {
     players: "",
     favoritesOnly: false,
     favorites: [],
+    sort: "featured",
   };
   try {
     const saved = JSON.parse(localStorage.getItem(LIB_KEY) || "null");
@@ -44,6 +64,10 @@ export function readLibraryPrefs(): LibraryPrefs {
       favorites: Array.isArray(saved.favorites)
         ? saved.favorites.filter((id: unknown): id is string => typeof id === "string").slice(0, 32)
         : [],
+      sort:
+        typeof saved.sort === "string" && VALID_SORTS.has(saved.sort as ShelfSort)
+          ? (saved.sort as ShelfSort)
+          : "featured",
     };
   } catch {
     return fresh;
