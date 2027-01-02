@@ -29,6 +29,7 @@ import type { GameMenuConfig } from "../../shell/gameMenu";
 import { playTap, playWin } from "../../shell/sound";
 import { hapticTap } from "../../shell/storage";
 import type { LiveTransport } from "../../transport/types";
+import { publishCastSnapshot } from "../../cast/sender";
 import "./chess.css";
 
 export type ChessSave = {
@@ -469,6 +470,17 @@ export default function ChessGame({
     }),
     [handleNewGame],
   );
+
+  useEffect(() => {
+    publishCastSnapshot({
+      kind: "chess",
+      gameId: "chess",
+      title: "Chess",
+      palette: "gold",
+      moves: state.moves,
+      vsAi: isSolo,
+    });
+  }, [state.moves, isSolo]);
 
   const selectedMoves = useMemo<ChessMove[]>(() => {
     if (selectedSq === null || state.status !== "active") return [];

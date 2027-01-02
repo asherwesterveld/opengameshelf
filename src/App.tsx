@@ -5,6 +5,7 @@ import { playRoll, playTap } from "./shell/sound";
 import { GameFrame } from "./components/GameFrame";
 import { getGameMenu, registerGameMenu } from "./shell/gameMenu";
 import { evaluateDiceHold, pickDiceCategory, pickRaceRoll } from "./shelf/ai";
+import { publishCastSnapshot } from "./cast/sender";
 const roll = () => Math.floor(Math.random() * 6) + 1;
 export const rows = classicRows;
 
@@ -123,6 +124,31 @@ export function Table({
       rulesText: kind === "race" ? RACE_RULES_TEXT : DICE_RULES_TEXT,
     });
   }, [kind]);
+
+  useEffect(() => {
+    if (kind === "dice") {
+      publishCastSnapshot({
+        kind: "dice",
+        gameId: "dice",
+        title: "High Five",
+        palette: "gold",
+        log,
+        seats,
+        hand: { dice, held, rolls },
+        vsAi: aiMode,
+      });
+    } else {
+      publishCastSnapshot({
+        kind: "race",
+        gameId: "race",
+        title: "Snakes & Ladders",
+        palette: "gold",
+        log,
+        seats,
+        vsAi: aiMode,
+      });
+    }
+  }, [kind, log, seats, dice, held, rolls, aiMode]);
 
   useEffect(() => {
     if (!isBotTurn) return;

@@ -10,6 +10,18 @@ import { available, daily, modes } from "../engine/play";
 import { parked, slot as carJamSlot } from "../carjam/parking";
 import { carJamEntry, native } from "../platform";
 import { openSheet } from "../paper";
+import QRCode from "qrcode";
+import { shareTurn } from "../share";
+import {
+  getCastState,
+  setCastInteractive,
+  startDisplayRoom,
+  startGoogleCast,
+  stopDisplayRoom,
+  stopGoogleCast,
+  subscribeCastState,
+  syncNativeCastAppId,
+} from "../cast/sender";
 import { openQrScanner } from "./qr";
 import { playTap } from "./sound";
 import { $, saves } from "../shelf/dom";
@@ -79,6 +91,7 @@ export function closeAllSheets() {
     "joinSheet",
     "rulesSheet",
     "overflowSheet",
+    "castSheet",
   ]) {
     document.getElementById(id)?.classList.remove("open");
   }
@@ -115,6 +128,15 @@ export function openOverflowSheet(opts: {
       `<button type="button" id="ovNewGame" class="launch-mode-btn secondary"><span>New game</span><span aria-hidden="true">↻</span></button>`,
     );
   }
+  const cs = getCastState();
+  const castLabel = cs.googleConnected
+    ? `Cast · ${cs.googleDeviceName || "Connected"}`
+    : cs.displayUrl
+      ? "Display Link active"
+      : "Cast to display";
+  rows.push(
+    `<button type="button" id="ovCast" class="launch-mode-btn secondary"><span>${cs.googleConnected || cs.displayUrl ? '<span class="cast-dot" aria-hidden="true"></span> ' : ""}${castLabel}</span><span aria-hidden="true">▣</span></button>`,
+  );
   if (opts.printable && opts.onPrint) {
     rows.push(
       `<button type="button" id="ovPrint" class="launch-mode-btn secondary"><span>Print</span><span aria-hidden="true">⎙</span></button>`,
@@ -143,6 +165,13 @@ export function openOverflowSheet(opts: {
       opts.onNewGame!();
     };
   }
+  const castBtn = document.getElementById("ovCast");
+  if (castBtn) {
+    castBtn.onclick = () => {
+      closeAllSheets();
+      openCastSheet();
+    };
+  }
   const printBtn = document.getElementById("ovPrint");
   if (printBtn && opts.onPrint) {
     printBtn.onclick = () => {
@@ -160,6 +189,145 @@ function openModalSheet(sheetId: string) {
   closeAllSheets();
   $("sheetBackdrop").classList.add("open");
   $(sheetId).classList.add("open");
+}
+
+let castUnsub: (() => void) | null = null;
+
+export function openCastSheet() {
+  const sheet = $("castSheet");
+  if (castUnsub) {
+    castUnsub();
+    castUnsub = null;
+  }
+
+  const render = () => {
+    const s = getCastState();
+    const prefs = readUserPrefs();
+    const appId = prefs.castAppId || "";
+    const statusText = s.googleConnected
+      ? `Connected to ${s.googleDeviceName || "Cast device"}`
+      : s.displayUrl
+        ? s.displayPeers > 0
+          ? `Display connected (${s.displayPeers})`
+          : "Waiting for display to open link…"
+        : "Ready to cast";
+
+    sheet.innerHTML = `<div class="sheet-handle"></div>
+      <div class="sheet-head"><h2>Cast to display</h2><button type="button" class="sheet-close-btn" aria-label="Close">×</button></div>
+      <div class="cast-status-pill"><span class="cast-dot${s.googleConnected || s.displayPeers > 0 ? "" : " idle"}" aria-hidden="true"></span><span>${statusText}</span></div>
+      ${s.error ? `<p class="cast-error">${s.error}</p>` : ""}
+      <div class="cast-mode-toggle" role="group" aria-label="Display mode">
+        <button type="button" id="castModeTabletop" class="${!s.interactiveMode ? "active" : ""}">Tabletop display</button>
+        <button type="button" id="castModeTouch" class="${s.interactiveMode ? "active" : ""}">Touchscreen play</button>
+      </div>
+      <div class="cast-section">
+        <div class="cast-section-title">Google Cast (Nest Hub / TV)</div>
+        ${
+          appId
+            ? `<div class="launch-modes">${
+                s.googleConnected
+                  ? `<button type="button" id="castGoogleStop" class="launch-mode-btn secondary"><span>Disconnect · ${s.googleDeviceName || "Cast"}</span><span aria-hidden="true">■</span></button>`
+                  : `<button type="button" id="castGoogleStart" class="cta-gold">${s.googleBusy ? "Connecting…" : "Cast to Nest Hub"}</button>`
+              }</div>`
+            : `<div class="sheet-field" style="margin-bottom:8px"><input id="castAppIdInput" type="text" placeholder="Google Cast App ID" autocomplete="off" spellcheck="false"></div>
+              <div class="turn-actions"><button type="button" id="castAppIdSave">Save App ID</button></div>
+              <p class="cast-hint">Register <code>opengameshelf.org/cast-receiver.html</code> as a Custom Web Receiver in Google Cast Console and paste the App ID here.</p>`
+        }
+      </div>
+      <div class="cast-section">
+        <div class="cast-section-title">Display Link &amp; QR (no setup needed)</div>
+        ${
+          s.displayUrl
+            ? `<div class="cast-qr-wrap"><canvas id="castQrCanvas" class="cast-qr"></canvas></div>
+               <div class="launch-modes">
+                 <button type="button" id="castDisplayShare" class="cta-gold">Share Display Link</button>
+                 <div class="turn-actions">
+                   <button type="button" id="castDisplayCopy" class="alt">Copy link</button>
+                   <button type="button" id="castDisplayStop" class="alt">Stop</button>
+                 </div>
+               </div>`
+            : `<div class="launch-modes"><button type="button" id="castDisplayStart" class="launch-mode-btn secondary"><span>${s.displayBusy ? "Starting…" : "Start Display Link"}</span><span aria-hidden="true">⊞</span></button></div>`
+        }
+      </div>`;
+
+    sheet.querySelector<HTMLButtonElement>(".sheet-close-btn")!.onclick = () => {
+      if (castUnsub) {
+        castUnsub();
+        castUnsub = null;
+      }
+      closeAllSheets();
+    };
+    $("castModeTabletop").onclick = () => setCastInteractive(false);
+    $("castModeTouch").onclick = () => setCastInteractive(true);
+
+    const gStart = document.getElementById("castGoogleStart");
+    if (gStart) gStart.onclick = () => void startGoogleCast(appId);
+    const gStop = document.getElementById("castGoogleStop");
+    if (gStop) gStop.onclick = () => stopGoogleCast();
+
+    const saveIdBtn = document.getElementById("castAppIdSave");
+    if (saveIdBtn) {
+      saveIdBtn.onclick = () => {
+        const raw = $<HTMLInputElement>("castAppIdInput").value.trim().replace(/[^A-Za-z0-9_-]/g, "");
+        if (!raw) {
+          showToast("Paste a valid Cast App ID");
+          return;
+        }
+        const p = readUserPrefs();
+        p.castAppId = raw;
+        saveUserPrefs(p);
+        syncNativeCastAppId(raw);
+        showToast("Cast App ID saved");
+        render();
+      };
+    }
+
+    const dStart = document.getElementById("castDisplayStart");
+    if (dStart) {
+      dStart.onclick = () => {
+        void startDisplayRoom().catch(() => {
+          showToast("Could not start Display Link");
+        });
+      };
+    }
+    const dStop = document.getElementById("castDisplayStop");
+    if (dStop) dStop.onclick = () => void stopDisplayRoom();
+    const dShare = document.getElementById("castDisplayShare");
+    if (dShare) {
+      dShare.onclick = () => {
+        void shareTurn("Open Game Shelf Display", "Open on your smart display or TV:", s.displayUrl);
+      };
+    }
+    const dCopy = document.getElementById("castDisplayCopy");
+    if (dCopy) {
+      dCopy.onclick = () => {
+        void navigator.clipboard?.writeText(s.displayUrl).then(
+          () => showToast("Display link copied"),
+          () => showToast("Could not copy link"),
+        );
+      };
+    }
+    const qrCanvas = document.getElementById("castQrCanvas") as HTMLCanvasElement | null;
+    if (qrCanvas && s.displayUrl) {
+      void QRCode.toCanvas(qrCanvas, s.displayUrl, {
+        width: 176,
+        margin: 1,
+        color: { dark: "#191c1b", light: "#f3ede2" },
+      });
+    }
+  };
+
+  openModalSheet("castSheet");
+  castUnsub = subscribeCastState(() => {
+    if (!sheet.classList.contains("open")) {
+      if (castUnsub) {
+        castUnsub();
+        castUnsub = null;
+      }
+      return;
+    }
+    render();
+  });
 }
 
 function gameById(id: string): GameDef | undefined {
@@ -827,6 +995,21 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
       <p style="margin:8px 4px 0;font-size:12px;color:var(--text-secondary)">Optional. Helps Live games connect through VPNs, Tailscale, or strict mobile networks. Stored only on this device.</p>
     </section>
     <section>
+      <div class="section-head"><h2>Smart Display (Cast)</h2><span class="count-pill" id="castStatusBadge">${userPrefs.castAppId ? "Configured" : "Off"}</span></div>
+      <div class="group-list turn-card">
+        <label class="turn-field" for="prefCastAppId">
+          <span>Google Cast App ID</span>
+          <input id="prefCastAppId" type="text" placeholder="Optional (for Nest Hub)" autocomplete="off" spellcheck="false">
+        </label>
+        <div class="turn-actions">
+          <button type="button" id="prefCastSave">Save</button>
+          <button type="button" id="prefCastClear" class="alt">Clear</button>
+          <button type="button" id="prefCastOpen" class="alt">Open Cast</button>
+        </div>
+      </div>
+      <p style="margin:8px 4px 0;font-size:12px;color:var(--text-secondary)">Optional. Enables native Cast to Nest Hub with Custom Web Receiver <code>opengameshelf.org/cast-receiver.html</code>. Display Links work without an App ID.</p>
+    </section>
+    <section>
       <div class="section-head"><h2>About</h2></div>
       <div class="group-list">
         <div class="group-row"><span>Open Game Shelf</span><small>v1.0.0</small></div>
@@ -939,4 +1122,25 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
     $("turnStatusBadge").textContent = "Off";
     showToast("TURN relay cleared");
   };
+
+  const castIdEl = $<HTMLInputElement>("prefCastAppId");
+  castIdEl.value = userPrefs.castAppId || "";
+  $("prefCastSave").onclick = () => {
+    const p = readUserPrefs();
+    p.castAppId = castIdEl.value.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
+    saveUserPrefs(p);
+    castIdEl.value = p.castAppId;
+    if (p.castAppId) syncNativeCastAppId(p.castAppId);
+    $("castStatusBadge").textContent = p.castAppId ? "Configured" : "Off";
+    showToast(p.castAppId ? "Cast App ID saved" : "Cast App ID cleared");
+  };
+  $("prefCastClear").onclick = () => {
+    const p = readUserPrefs();
+    p.castAppId = "";
+    saveUserPrefs(p);
+    castIdEl.value = "";
+    $("castStatusBadge").textContent = "Off";
+    showToast("Cast App ID cleared");
+  };
+  $("prefCastOpen").onclick = () => openCastSheet();
 }

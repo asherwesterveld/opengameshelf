@@ -32,6 +32,7 @@ import type { GameMenuConfig } from "../../shell/gameMenu";
 import { playTap, playWin } from "../../shell/sound";
 import { hapticTap } from "../../shell/storage";
 import type { LiveTransport } from "../../transport/types";
+import { publishCastSnapshot } from "../../cast/sender";
 import "./cornerstone.css";
 
 export type CornerstoneSave = {
@@ -496,6 +497,18 @@ export default function CornerstoneGame({
     }),
     [handleNewGame],
   );
+
+  useEffect(() => {
+    publishCastSnapshot({
+      kind: "cornerstone",
+      gameId: "cornerstone",
+      title: "Cornerstone",
+      palette: "olive",
+      seats: state.seats,
+      moves: state.moves,
+      vsAi: isSolo,
+    });
+  }, [state.seats, state.moves, isSolo]);
 
   const selectedDef = POLYOMINO_MAP[selectedPieceId] ?? POLYOMINOES[0];
   const safeOrientation = orientation % selectedDef.orientations.length;

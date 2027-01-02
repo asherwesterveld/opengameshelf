@@ -14,6 +14,7 @@ export type UserPrefs = {
   turnUsername?: string;
   turnCredential?: string;
   syncPassphrase?: string;
+  castAppId?: string;
 };
 
 const LIB_KEY = "ogs:library:v1";
@@ -66,6 +67,7 @@ export function readUserPrefs(): UserPrefs {
     turnUsername: "",
     turnCredential: "",
     syncPassphrase: "",
+    castAppId: "",
   };
   try {
     const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "null");
@@ -79,6 +81,10 @@ export function readUserPrefs(): UserPrefs {
       turnUsername: clean(saved.turnUsername),
       turnCredential: clean(saved.turnCredential),
       syncPassphrase: clean(saved.syncPassphrase, 256),
+      castAppId:
+        typeof saved.castAppId === "string"
+          ? saved.castAppId.trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32)
+          : "",
     };
   } catch {
     return fresh;

@@ -56,6 +56,7 @@ describe("shell storage & backups", () => {
       turnUsername: "",
       turnCredential: "",
       syncPassphrase: "",
+      castAppId: "",
     });
 
     saveUserPrefs({
@@ -65,6 +66,7 @@ describe("shell storage & backups", () => {
       turnUsername: "u",
       turnCredential: "p",
       syncPassphrase: "my-sync-pass",
+      castAppId: "AB12CD34",
     });
     expect(readUserPrefs()).toEqual({
       haptics: true,
@@ -73,6 +75,7 @@ describe("shell storage & backups", () => {
       turnUsername: "u",
       turnCredential: "p",
       syncPassphrase: "my-sync-pass",
+      castAppId: "AB12CD34",
     });
   });
 
