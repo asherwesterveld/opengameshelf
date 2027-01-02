@@ -35,10 +35,13 @@ function launchOpts() {
       await p.click(`#shelfCards .ogs-card[data-game="${id}"]`);
       await p.click(`#launchSheet [data-launch-mode="${mode}"]`);
     }
-    async function resumeFirst() {
+    async function resume(title) {
       await p.close();
       await open();
-      await p.locator('.save-row .save-resume').first().click();
+      await p
+        .locator('.save-row', { hasText: title })
+        .locator('.save-resume')
+        .click();
     }
     const cell = (n) => p.locator('#grid button').nth(n).tap();
 
@@ -48,7 +51,7 @@ function launchOpts() {
     await launch('solo', 'solo');
     await cell(0);
     const board = await p.innerText('#grid');
-    await resumeFirst();
+    await resume('Green Light');
     assert.equal(await p.innerText('#grid'), board);
     await cell(4);
     await cell(8);
@@ -61,7 +64,7 @@ function launchOpts() {
     await launch('triplet', 'local');
     await cell(0);
     await cell(1);
-    await resumeFirst();
+    await resume('Triplet');
     assert.equal(await p.locator('#grid :disabled').count(), 2);
     await p.click('#home');
 
@@ -73,11 +76,11 @@ function launchOpts() {
     await p.tap('#roll');
     await p.tap('#die4');
     const dice = await p.innerText('.dice');
-    await resumeFirst();
+    await resume('High Five');
     assert.equal(await p.innerText('.dice'), dice);
     assert.equal(await p.getAttribute('#die4', 'aria-pressed'), 'true');
     await p.tap('#score0');
-    await resumeFirst();
+    await resume('High Five');
     assert.match(await p.innerText('#status'), /P2/);
     await p.click('#home');
 
@@ -97,7 +100,7 @@ function launchOpts() {
     // 5. Four in a Row & Sudoku save -> resume
     await launch('connect4', 'local');
     await p.locator('.c4-col-btn').first().click();
-    await resumeFirst();
+    await resume('Four in a Row');
     await p.locator('.c4-slot.p1').first().waitFor();
     await p.click('#home');
 

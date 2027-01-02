@@ -41,7 +41,7 @@ function launchOpts() {
       await a.click(`#shelfCards .ogs-card[data-game="${id}"]`);
       await a.selectOption('#launchSeats', '4');
       await a.click('#launchSheet [data-launch-mode="local"]');
-      for (let i = 0; i < (id === 'dice' ? 24 : 4); i++) {
+      for (let i = 0; i < (id === 'dice' ? 52 : 4); i++) {
         await move(a, id, i);
       }
       if (id === 'dice') await a.waitForSelector('#winner');

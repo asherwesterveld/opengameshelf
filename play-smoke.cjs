@@ -63,7 +63,8 @@ function launchOpts() {
       await a.click('#launchSheet [data-launch-mode="local"]');
       await a.click('#move0');
       await a.goto(base);
-      await a.locator('.save-row .save-resume').first().click();
+      const title = id === 'pebbles' ? 'Pebble Banks' : 'Edge Market';
+      await a.locator('.save-row', { hasText: title }).locator('.save-resume').click();
       for (const n of seq.slice(1)) await a.click('#move' + n);
       const result = await a.innerText('#winner');
       await a.click('#home');

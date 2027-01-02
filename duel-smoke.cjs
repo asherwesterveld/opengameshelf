@@ -69,7 +69,7 @@ function launchOpts() {
         assert.equal(await a.locator('[id^=bid]').count(), 0);
       }
       if (roundIdx === 0) {
-        await a.reload();
+        await a.goto(base);
         await a.locator('.save-row .save-resume').first().click();
       }
       await a.click('#both');
