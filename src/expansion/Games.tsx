@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import './expansion.css';
 import VeilRun from './VeilRun';
 import OrbitLines from './OrbitLines';
@@ -16,10 +16,11 @@ function Match({ id, onFinish, level }: Props) {
       onFinish();
     }
   }, [attempt, finished, onFinish]);
-  const callbacks = { finish: () => setFinished(attempt), replay: () => setAttempt(attempt + 1) };
+  const finish = useCallback(() => setFinished(attempt), [attempt]);
+  const replay = useCallback(() => setAttempt((prev) => prev + 1), []);
   return id === 'veil'
-    ? <VeilRun key={attempt} {...callbacks} />
-    : <OrbitLines key={attempt} challenge={orbitLevel(level)} {...callbacks} />;
+    ? <VeilRun key={attempt} finish={finish} replay={replay} />
+    : <OrbitLines key={attempt} challenge={orbitLevel(level)} finish={finish} replay={replay} />;
 }
 
 export default function Games({ id, onFinish, level }: Props) {

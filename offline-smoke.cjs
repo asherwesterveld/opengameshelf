@@ -101,7 +101,14 @@ async function range(page, range = 'bytes=0-15') {
 }
 
 async function main() {
-  const b = await chromium.launch({ executablePath: process.env.CHROME || '/run/current-system/sw/bin/chromium' });
+  const b = await chromium.launch({
+    executablePath:
+      process.env.CHROME ||
+      process.env.CHROMIUM ||
+      process.env.CHROME_PATH ||
+      '/run/current-system/sw/bin/chromium',
+    args: ['--no-sandbox'],
+  });
   try {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}/`;
@@ -114,7 +121,9 @@ async function main() {
     await p.evaluate(() => caches.open('other-app').then(() => {}));
     await setOffline(p, true);
     await p.reload();
-    await p.click('#race');
+    await p.click('#bottomNav [data-tab="shelf"]');
+    await p.click('#shelfCards .ogs-card[data-game="race"]');
+    await p.click('#launchSheet [data-launch-mode="local"]');
     await p.click('#roll');
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await p.goto(`${base}carjam.html`);

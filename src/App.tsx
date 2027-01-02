@@ -1,9 +1,17 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Race, Die } from "./Race";
 import { classicPoints, classicRows, match } from "./engine/games";
 import { playRoll, playTap } from "./shell/sound";
+import { GameFrame } from "./components/GameFrame";
+import { getGameMenu, registerGameMenu } from "./shell/gameMenu";
 const roll = () => Math.floor(Math.random() * 6) + 1;
 export const rows = classicRows;
+
+const RACE_SYMBOLS = ["◆", "●", "▲", "■"];
+const RACE_RULES_TEXT =
+  "Roll to race to space 36. Climb ladders (3→14, 8→19, 12→26, 25→34), slide down snakes (17→5, 22→11, 31→18, 35→23), and bounce back past 36. Highest space wins after 512 rolls.";
+const DICE_RULES_TEXT =
+  "Roll five dice up to three times, holding any between rolls. Bank one of 13 rows each turn. Score 63+ in Upper for a +35 bonus. Highest total wins.";
 
 const LOWER_BADGES: { label: string; short?: string }[] = [
   { label: "3×" },
@@ -62,6 +70,8 @@ export function Table({
   const [dice, setDice] = useState<number[]>(hand?.dice ?? []),
     [held, setHeld] = useState<boolean[]>(hand?.held ?? Array(5).fill(false)),
     [rolls, setRolls] = useState(hand?.rolls ?? 0);
+  const hvSlotHostRef = useRef<HTMLDivElement>(null);
+  const rematchHostRef = useRef<HTMLDivElement>(null);
 
   const state = match(kind, log, seats);
   const p = state.turn % seats;
@@ -73,6 +83,50 @@ export function Table({
   const best = Math.max(...totals);
   const leaders = totals.flatMap((v, i) => (v === best ? [i + 1] : []));
   const active = !done && !!play;
+
+  useEffect(() => {
+    const current = getGameMenu();
+    registerGameMenu({
+      ...current,
+      rulesText: kind === "race" ? RACE_RULES_TEXT : DICE_RULES_TEXT,
+    });
+  }, [kind]);
+
+  useLayoutEffect(() => {
+    const restored: { el: HTMLElement; parent: HTMLElement; next: Node | null }[] = [];
+    if (kind === "dice") {
+      const host = hvSlotHostRef.current;
+      if (host) {
+        for (const id of ["send", "extra"]) {
+          const el = document.getElementById(id);
+          if (el && el.parentElement && !host.contains(el)) {
+            restored.push({ el, parent: el.parentElement, next: el.nextSibling });
+            host.append(el);
+          }
+        }
+      }
+    }
+    if (done && local) {
+      const rHost = rematchHostRef.current;
+      const rematchBtn = document.getElementById("rematch");
+      if (rHost && rematchBtn && rematchBtn.parentElement && !rHost.contains(rematchBtn)) {
+        restored.push({
+          el: rematchBtn,
+          parent: rematchBtn.parentElement,
+          next: rematchBtn.nextSibling,
+        });
+        rHost.append(rematchBtn);
+      }
+    }
+    return () => {
+      for (let i = restored.length - 1; i >= 0; i--) {
+        const { el, parent, next } = restored[i];
+        if (parent.isConnected) {
+          parent.insertBefore(el, next && next.parentNode === parent ? next : null);
+        }
+      }
+    };
+  }, [kind, done, local]);
 
   const commitScore = (i: number) => {
     playTap();
@@ -144,9 +198,15 @@ export function Table({
 
   if (kind === "race") {
     return (
-      <>
-        <div className="game-status-strip">
-          <div role="status" id="status">
+      <GameFrame
+        className="race-frame"
+        adoptSlots
+        status={
+          <div
+            role="status"
+            id="status"
+            className={`game-status-pill${done || active ? " active" : ""}`}
+          >
             {done ? (
               <span id="winner">
                 {leaders.length > 1
@@ -159,18 +219,48 @@ export function Table({
               "Waiting for a reply"
             )}
           </div>
-          <span className="game-status-mode">
-            {local ? "Pass & Play" : "By message"}
-          </span>
-        </div>
-        <div className="game-play-area">
-          <Race
-            totals={totals}
-            log={log}
-            play={active ? () => play?.(log + roll()) : undefined}
-          />
-        </div>
-      </>
+        }
+        statusExtra={
+          <div className="race-score-pills" aria-label="Player positions">
+            {totals.map((v, i) => (
+              <span
+                key={i}
+                className={`game-status-pill race-pill${!done && active && p === i ? " active" : ""}`}
+              >
+                <span className="race-pill-mark" aria-hidden="true">
+                  {RACE_SYMBOLS[i]}
+                </span>
+                <span>P{i + 1}</span>
+                <strong>{v || 0}</strong>
+              </span>
+            ))}
+          </div>
+        }
+        modeLabel={local ? "Pass & play" : "By message"}
+        actions={
+          active ? (
+            <button
+              id="roll"
+              type="button"
+              className="cta-primary"
+              onClick={() => {
+                playRoll();
+                play?.(log + roll());
+              }}
+            >
+              Roll die
+            </button>
+          ) : done && local ? (
+            <div className="rematch-host" ref={rematchHostRef} />
+          ) : undefined
+        }
+      >
+        <Race
+          totals={totals}
+          log={log}
+          play={active ? () => play?.(log + roll()) : undefined}
+        />
+      </GameFrame>
     );
   }
 
@@ -259,6 +349,8 @@ export function Table({
         </div>
       )}
 
+      <div className="game-dom-slots hv-slots" ref={hvSlotHostRef} />
+
       {active && (
         <div className="hv-dock">
           <div className="dice hv-dice" aria-label="Hold dice between rolls">
@@ -313,6 +405,12 @@ export function Table({
               )}
             </button>
           </div>
+        </div>
+      )}
+
+      {done && local && (
+        <div className="hv-dock">
+          <div className="game-action-bar hv-action-bar" ref={rematchHostRef} />
         </div>
       )}
     </div>

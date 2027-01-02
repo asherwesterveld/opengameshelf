@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   SALVO_SIZE,
   SHIP_LENGTHS,
@@ -20,9 +20,12 @@ import {
 } from "../crypto/envelope";
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
+import { GameFrame } from "../components/GameFrame";
+import type { GameMenuConfig } from "../shell/gameMenu";
 import { playTap, playWin } from "../shell/sound";
-import { PrivacyVeil } from "../components/PrivacyVeil";
+import { hapticTap } from "../shell/storage";
 import type { LiveTransport } from "../transport/types";
+import "./duel.css";
 
 type Props = {
   mode: "local" | "mail" | "live";
@@ -34,6 +37,7 @@ type Props = {
 
 type LiveSalvoMsg =
   | { type: "salvo-ready" }
+  | { type: "salvo-reset" }
   | { type: "salvo-volley"; cells: number[] }
   | {
       type: "salvo-result";
@@ -134,7 +138,11 @@ function FleetGrid({
             key={i}
             type="button"
             className={cls}
-            disabled={disabled || (!onToggle && !isShip) || (Boolean(onToggle) && (isShot || res !== undefined))}
+            disabled={
+              disabled ||
+              (!onToggle && !isShip) ||
+              (Boolean(onToggle) && (isShot || res !== undefined))
+            }
             aria-label={`${coords(i)}${res ? (res.hit ? ", hit" : ", miss") : isSel ? ", targeted" : isShip ? ", ship" : ""}`}
             aria-pressed={isSel || undefined}
             onClick={() => onToggle?.(i)}
@@ -147,7 +155,13 @@ function FleetGrid({
   );
 }
 
-export default function Salvo({ mode, host, transport, fragment, onDone }: Props) {
+export default function Salvo({
+  mode,
+  host,
+  transport,
+  fragment,
+  onDone,
+}: Props) {
   const isMail = mode === "mail";
   const isLive = mode === "live";
   const inApp = isMail && detectInAppBrowser();
@@ -161,6 +175,7 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
   const [aim, setAim] = useState<number[]>([]);
   const [out, setOut] = useState("");
   const [shareNote, setShareNote] = useState("");
+  const [mobileBoard, setMobileBoard] = useState<"enemy" | "own">("enemy");
 
   // Live P2P / BLE state
   const [liveFleetLocked, setLiveFleetLocked] = useState(false);
@@ -180,6 +195,9 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
   const [backupText, setBackupText] = useState("");
   const [backupMsg, setBackupMsg] = useState("");
 
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
+
   useEffect(() => {
     if (!isMail || !fragment) return;
     let cancelled = false;
@@ -196,7 +214,7 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
         } else {
           setMyFleet(autoPlaceFleet());
         }
-        if (opened.publicState.phase === "done") onDone?.();
+        if (opened.publicState.phase === "done") onDoneRef.current?.();
       })
       .catch((err) => {
         if (!cancelled) {
@@ -213,7 +231,7 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
     return () => {
       cancelled = true;
     };
-  }, [isMail, fragment, onDone]);
+  }, [isMail, fragment]);
 
   const activeSeat = isMail || isLive ? seat : localTurn;
   const enemySeat: 0 | 1 = activeSeat === 0 ? 1 : 0;
@@ -224,11 +242,52 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
   const myShipsLeft = survivingShips(activeFleet, enemyShots);
   const maxShots = Math.max(1, myShipsLeft);
 
+  const resetMatchState = useCallback(
+    (notifyPeer = false) => {
+      setError("");
+      setAim([]);
+      setShareNote("");
+      setMobileBoard("enemy");
+      setPub(emptyPublic());
+      if (isLive) {
+        setMyFleet(autoPlaceFleet());
+        setLiveFleetLocked(false);
+        setPeerFleetLocked(false);
+        setLiveTurn(0);
+        if (notifyPeer && transport) {
+          void transport.send({ type: "salvo-reset" } satisfies LiveSalvoMsg);
+        }
+      } else if (isMail) {
+        setMyFleet(autoPlaceFleet());
+        setGameId("");
+        setSeat(0);
+        setTurn(0);
+        setOut("");
+        if (fragment) {
+          try {
+            history.replaceState(null, "", location.pathname);
+          } catch {
+            // ignore history errors
+          }
+        }
+      } else {
+        setLocalFleets([autoPlaceFleet(), autoPlaceFleet()]);
+        setLocalTurn(0);
+        setLocalReady(false);
+      }
+    },
+    [isLive, isMail, transport, fragment],
+  );
+
   useEffect(() => {
     if (!isLive || !transport) return;
     const unsub = transport.onMessage((payload) => {
       if (!payload || typeof payload !== "object") return;
       const msg = payload as LiveSalvoMsg;
+      if (msg.type === "salvo-reset") {
+        resetMatchState(false);
+        return;
+      }
       if (msg.type === "salvo-ready") {
         setPeerFleetLocked(true);
         return;
@@ -250,7 +309,9 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
             [...prev.resultsFor[1]],
           ];
           nextRes[enemySeat] = [...nextRes[enemySeat], ...results];
-          const nextShips: [number, number] = [...prev.shipsLeft] as [number, number];
+          const nextShips: [number, number] = [
+            ...prev.shipsLeft,
+          ] as [number, number];
           nextShips[activeSeat] = left;
           return {
             phase: destroyed ? "done" : "play",
@@ -264,7 +325,7 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
         });
         if (destroyed) {
           playWin();
-          onDone?.();
+          onDoneRef.current?.();
         } else {
           setLiveTurn(activeSeat);
         }
@@ -284,7 +345,9 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
             [...prev.resultsFor[1]],
           ];
           nextRes[activeSeat] = [...nextRes[activeSeat], ...msg.results];
-          const nextShips: [number, number] = [...prev.shipsLeft] as [number, number];
+          const nextShips: [number, number] = [
+            ...prev.shipsLeft,
+          ] as [number, number];
           nextShips[enemySeat] = msg.shipsLeft;
           return {
             ...prev,
@@ -298,18 +361,43 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
         });
         if (msg.destroyed) {
           playWin();
-          onDone?.();
+          onDoneRef.current?.();
         } else {
           setLiveTurn(enemySeat);
         }
       }
     });
     return unsub;
-  }, [isLive, transport, myFleet, pub, activeSeat, enemySeat, onDone]);
+  }, [isLive, transport, myFleet, pub, activeSeat, enemySeat, resetMatchState]);
+
+  const handleNewGame = useCallback(() => {
+    playTap();
+    hapticTap();
+    resetMatchState(true);
+  }, [resetMatchState]);
+
+  const menu = useMemo<GameMenuConfig>(
+    () => ({
+      title: "Salvo Fleet",
+      printable: false,
+      rulesText: isMail
+        ? `Hide 3 ships (sizes ${SHIP_LENGTHS.join(", ")}) on your 6×6 grid. Each turn fire 1 shot per surviving ship until an entire fleet is sunk. By message uses zero-setup v2 encrypted links.`
+        : `Hide 3 ships (sizes ${SHIP_LENGTHS.join(", ")}) on your 6×6 grid. Each turn fire 1 shot per surviving ship until an entire fleet is sunk.`,
+      onNewGame: handleNewGame,
+    }),
+    [isMail, handleNewGame],
+  );
+
+  function shuffleFleet() {
+    playTap();
+    hapticTap();
+    setMyFleet(autoPlaceFleet());
+  }
 
   function lockLiveFleet() {
     if (!transport || !validFleet(myFleet)) return;
     playTap();
+    hapticTap();
     setLiveFleetLocked(true);
     void transport.send({ type: "salvo-ready" } satisfies LiveSalvoMsg);
   }
@@ -317,6 +405,7 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
   function fireLiveVolley() {
     if (!transport || aim.length === 0 || aim.length > maxShots) return;
     playTap();
+    hapticTap();
     const volley = [...aim];
     setAim([]);
     setPub((prev) => {
@@ -331,10 +420,15 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
       };
     });
     setLiveTurn(enemySeat);
-    void transport.send({ type: "salvo-volley", cells: volley } satisfies LiveSalvoMsg);
+    void transport.send({
+      type: "salvo-volley",
+      cells: volley,
+    } satisfies LiveSalvoMsg);
   }
 
   function toggleTarget(cell: number) {
+    playTap();
+    hapticTap();
     setAim((prev) => {
       if (prev.includes(cell)) return prev.filter((c) => c !== cell);
       if (prev.length >= maxShots) return prev;
@@ -344,6 +438,8 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
 
   async function startMailMatch() {
     if (!validFleet(myFleet)) return setError("Place all 3 ships first.");
+    playTap();
+    hapticTap();
     setBusy(true);
     setError("");
     try {
@@ -365,6 +461,8 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
 
   async function fireMailVolley() {
     if (aim.length === 0 || aim.length > maxShots) return;
+    playTap();
+    hapticTap();
     setBusy(true);
     setError("");
     try {
@@ -418,7 +516,10 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
       setAim([]);
       setOut(shareBase() + "#" + nextFrag);
       setShareNote("");
-      if (iLost) onDone?.();
+      if (iLost) {
+        playWin();
+        onDoneRef.current?.();
+      }
     } catch {
       setError("Could not send volley. Check browser storage.");
     } finally {
@@ -428,6 +529,8 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
 
   function fireLocalVolley() {
     if (aim.length === 0 || aim.length > maxShots) return;
+    playTap();
+    hapticTap();
     const enemyFleet = localFleets[enemySeat];
     const results = resolveVolley(enemyFleet, pub.shotsBy[localTurn], aim);
     const nextShotsBy: [number[], number[]] = [
@@ -457,31 +560,204 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
       shipsLeft: nextShipsLeft,
     });
     setAim([]);
+    setMobileBoard("enemy");
     setLocalReady(false);
-    if (won) onDone?.();
-    else setLocalTurn(enemySeat);
+    if (won) {
+      playWin();
+      onDoneRef.current?.();
+    } else {
+      setLocalTurn(enemySeat);
+    }
+  }
+
+  async function handleShare() {
+    if (!out) return;
+    playTap();
+    hapticTap();
+    const msg =
+      pub.phase === "done"
+        ? "Salvo Fleet · Match finished!"
+        : `Salvo Fleet · Turn ${turn + 1}${pub.lastVolley.length ? ` · Fired ${pub.lastVolley.map(coords).join(", ")}` : ""}`;
+    const res = await shareTurn("Salvo Fleet", msg, out);
+    setShareNote(
+      res === "copied"
+        ? "Link copied"
+        : res === "failed"
+          ? "Copy the link above"
+          : "",
+    );
   }
 
   const hitsLastTurn = pub.lastResults.filter((r) => r.hit).length;
   const sunkLastTurn = pub.lastResults.filter((r) => r.sunk !== null).length;
 
-  return (
-    <div className="play salvo-play">
-      <small>
-        {isMail
-          ? `By message · v2 encrypted · P${seat + 1}`
-          : "Pass & play · Two players"}
-      </small>
-      <h2>Salvo Fleet</h2>
-      <details className="rules-disclosure">
-        <summary>How to play</summary>
-        <p>
-          Hide 3 ships (sizes {SHIP_LENGTHS.join(", ")}) on your 6×6 grid. Each
-          turn fire 1 shot per surviving ship. By message uses zero-setup ECDH +
-          ECDSA v2 links — no manual key sharing required.
-        </p>
-      </details>
+  const modeLabel = isLive
+    ? `Live · Player ${host ? 1 : 2}`
+    : isMail
+      ? `By message · P${seat + 1}`
+      : "Pass & play";
 
+  const p1Ships = activeSeat === 0 ? myShipsLeft : pub.shipsLeft[0];
+  const p2Ships = activeSeat === 1 ? myShipsLeft : pub.shipsLeft[1];
+  const p1Active =
+    pub.phase !== "done" && (isLive ? liveTurn === 0 : activeSeat === 0);
+  const p2Active =
+    pub.phase !== "done" && (isLive ? liveTurn === 1 : activeSeat === 1);
+
+  const statusNode = (
+    <div className="salvo-scoreboard-pill" aria-label="Fleet ship counts">
+      <span
+        className={`salvo-pill-player${p1Active ? " active" : ""}`}
+        aria-label={`Player 1: ${p1Ships} of 3 ships floating`}
+      >
+        <strong>P1</strong>
+        <span className="salvo-pill-pips" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={i < p1Ships ? "on" : "off"}>
+              {i < p1Ships ? "◆" : "◇"}
+            </span>
+          ))}
+        </span>
+      </span>
+      <span className="salvo-pill-vs">vs</span>
+      <span
+        className={`salvo-pill-player${p2Active ? " active" : ""}`}
+        aria-label={`Player 2: ${p2Ships} of 3 ships floating`}
+      >
+        <strong>P2</strong>
+        <span className="salvo-pill-pips" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={i < p2Ships ? "on" : "off"}>
+              {i < p2Ships ? "◆" : "◇"}
+            </span>
+          ))}
+        </span>
+      </span>
+    </div>
+  );
+
+  const isDone = pub.phase === "done";
+  const isMailSetup = isMail && !out && !fragment;
+  const isLiveSetup = isLive && (!liveFleetLocked || !peerFleetLocked);
+  const isLocalVeil = !isMail && !isLive && !localReady;
+
+  let actionBar: React.ReactNode;
+  if (isDone) {
+    actionBar = (
+      <button
+        id="again"
+        type="button"
+        className="cta-primary"
+        onClick={handleNewGame}
+      >
+        Play again
+      </button>
+    );
+  } else if (error && isMail && fragment) {
+    actionBar = (
+      <button type="button" className="cta-primary" onClick={handleNewGame}>
+        New match
+      </button>
+    );
+  } else if (isMailSetup) {
+    actionBar = (
+      <>
+        <button type="button" className="alt" onClick={shuffleFleet}>
+          Shuffle
+        </button>
+        <button
+          type="button"
+          className="cta-primary"
+          disabled={busy}
+          onClick={() => void startMailMatch()}
+        >
+          Lock fleet
+        </button>
+      </>
+    );
+  } else if (isLiveSetup) {
+    actionBar = liveFleetLocked ? (
+      <button type="button" className="cta-primary" disabled>
+        Waiting for opponent…
+      </button>
+    ) : (
+      <>
+        <button type="button" className="alt" onClick={shuffleFleet}>
+          Shuffle
+        </button>
+        <button
+          type="button"
+          className="cta-primary"
+          onClick={lockLiveFleet}
+        >
+          Lock fleet
+        </button>
+      </>
+    );
+  } else if (isLocalVeil) {
+    actionBar = (
+      <button
+        id="ready"
+        type="button"
+        className="cta-primary"
+        onClick={() => {
+          playTap();
+          hapticTap();
+          setLocalReady(true);
+        }}
+      >
+        I’m Player {localTurn + 1} · ready
+      </button>
+    );
+  } else if (out) {
+    actionBar = (
+      <button
+        id="share"
+        type="button"
+        className="cta-primary"
+        onClick={() => void handleShare()}
+      >
+        Share turn
+      </button>
+    );
+  } else {
+    actionBar = (
+      <>
+        {isMail && turn === 0 && (
+          <button type="button" className="alt" onClick={shuffleFleet}>
+            Shuffle
+          </button>
+        )}
+        <button
+          type="button"
+          className="cta-primary"
+          disabled={
+            busy || aim.length === 0 || (isLive && liveTurn !== activeSeat)
+          }
+          onClick={
+            isMail
+              ? () => void fireMailVolley()
+              : isLive
+                ? fireLiveVolley
+                : fireLocalVolley
+          }
+        >
+          {isLive && liveTurn !== activeSeat
+            ? "Waiting for opponent…"
+            : `Fire salvo (${aim.length})`}
+        </button>
+      </>
+    );
+  }
+
+  return (
+    <GameFrame
+      className="salvo-frame"
+      status={statusNode}
+      modeLabel={modeLabel}
+      menu={menu}
+      actions={actionBar}
+    >
       {inApp && (
         <div className="salvo-banner" role="alert">
           In-app browser detected. Open this link in Safari or Chrome so your
@@ -489,10 +765,14 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
         </div>
       )}
 
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="duel-error" role="alert">
+          {error}
+        </p>
+      )}
 
-      {pub.phase === "done" ? (
-        <div className="duel-result-card">
+      {isDone ? (
+        <div className="salvo-result-card">
           <h3 id="salvoResult" role="status">
             Player {(pub.winner ?? 0) + 1} wins!
           </h3>
@@ -500,47 +780,24 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
             Fleet destroyed. Final ships left: P1 {pub.shipsLeft[0]} · P2{" "}
             {pub.shipsLeft[1]}
           </p>
-          {!isMail && (
-            <button
-              type="button"
-              onClick={() => {
-                setLocalFleets([autoPlaceFleet(), autoPlaceFleet()]);
-                setPub(emptyPublic());
-                setLocalTurn(0);
-                setLocalReady(false);
-                setAim([]);
-              }}
-            >
-              Play again
-            </button>
-          )}
         </div>
-      ) : isMail && !out && !fragment ? (
-        <>
-          <p>Your fleet (tap Shuffle to rearrange):</p>
-          <FleetGrid
-            fleet={myFleet}
-            disabled
-            label="Your fleet preview"
-          />
-          <div className="row" style={{ marginTop: 12 }}>
-            <button
-              type="button"
-              className="alt"
-              onClick={() => setMyFleet(autoPlaceFleet())}
-            >
-              Shuffle fleet
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={startMailMatch}
-            >
-              Lock fleet &amp; create link
-            </button>
+      ) : isMailSetup ? (
+        <div className="salvo-board-card">
+          <div className="salvo-board-head">
+            <h3 className="salvo-board-title">Your Fleet</h3>
+            <span className="salvo-board-chip">
+              Ships {SHIP_LENGTHS.join(" · ")}
+            </span>
           </div>
-        </>
-      ) : isLive && (!liveFleetLocked || !peerFleetLocked) ? (
+          <div className="salvo-grid-wrap">
+            <FleetGrid
+              fleet={myFleet}
+              disabled
+              label="Your fleet preview"
+            />
+          </div>
+        </div>
+      ) : isLiveSetup ? (
         liveFleetLocked ? (
           <div className="privacy-veil">
             <span aria-hidden="true" className="privacy-veil-seal">
@@ -552,37 +809,45 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
             <p className="privacy-veil-sub">Your ships are locked locally.</p>
           </div>
         ) : (
-          <>
-            <p>Your fleet (tap Shuffle to rearrange):</p>
-            <FleetGrid fleet={myFleet} disabled label="Your fleet preview" />
-            <div className="row" style={{ marginTop: 12 }}>
-              <button
-                type="button"
-                className="alt"
-                onClick={() => setMyFleet(autoPlaceFleet())}
-              >
-                Shuffle fleet
-              </button>
-              <button type="button" onClick={lockLiveFleet}>
-                Lock fleet
-              </button>
+          <div className="salvo-board-card">
+            <div className="salvo-board-head">
+              <h3 className="salvo-board-title">Your Fleet</h3>
+              <span className="salvo-board-chip">
+                Ships {SHIP_LENGTHS.join(" · ")}
+              </span>
             </div>
-          </>
+            <div className="salvo-grid-wrap">
+              <FleetGrid
+                fleet={myFleet}
+                disabled
+                label="Your fleet preview"
+              />
+            </div>
+          </div>
         )
-      ) : !isMail && !isLive && !localReady ? (
-        <PrivacyVeil
-          playerNumber={localTurn + 1}
-          detail={
-            pub.lastVolley.length > 0 ? (
+      ) : isLocalVeil ? (
+        <div
+          className="privacy-veil"
+          role="region"
+          aria-label={`Pass device to Player ${localTurn + 1}`}
+        >
+          <span aria-hidden="true" className="privacy-veil-seal">
+            ◇
+          </span>
+          <p role="status" className="privacy-veil-title">
+            Pass phone to Player {localTurn + 1}
+          </p>
+          <p className="privacy-veil-sub">Other player, look away.</p>
+          {pub.lastVolley.length > 0 && (
+            <div className="privacy-veil-detail">
               <p>
                 Last salvo: {pub.lastVolley.map(coords).join(", ")} ·{" "}
                 {hitsLastTurn} hit{hitsLastTurn === 1 ? "" : "s"}
                 {sunkLastTurn ? ` · ${sunkLastTurn} sunk!` : ""}
               </p>
-            ) : undefined
-          }
-          onReady={() => setLocalReady(true)}
-        />
+            </div>
+          )}
+        </div>
       ) : out ? (
         <div className="duel-share-box">
           <label htmlFor="out">Send this v2 turn link to your friend</label>
@@ -591,109 +856,102 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
             readOnly
             rows={4}
             value={out}
-            style={{ width: "100%", boxSizing: "border-box" }}
             onFocus={(e) => e.target.select()}
           />
-          <div className="row">
-            <button
-              type="button"
-              className="alt"
-              onClick={async () => {
-                const msg =
-                  pub.phase === "done"
-                    ? "Salvo Fleet · Match finished!"
-                    : `Salvo Fleet · Turn ${turn + 1}${pub.lastVolley.length ? ` · Fired ${pub.lastVolley.map(coords).join(", ")}` : ""}`;
-                const res = await shareTurn("Salvo Fleet", msg, out);
-                setShareNote(
-                  res === "copied"
-                    ? "Link copied"
-                    : res === "failed"
-                      ? "Copy the link above"
-                      : "",
-                );
-              }}
-            >
-              Share / Copy link
-            </button>
-            {shareNote && <small role="status">{shareNote}</small>}
-          </div>
+          {shareNote && (
+            <small className="duel-share-note" role="status">
+              {shareNote}
+            </small>
+          )}
         </div>
       ) : (
         <>
-          <div className="duel-scores">
-            <div className={`duel-score-card${activeSeat === 0 ? " active" : ""}`}>
-              <strong>P1</strong>
-              <span className="duel-stars">
-                {activeSeat === 0 ? myShipsLeft : pub.shipsLeft[0]} ships
-              </span>
-            </div>
-            <div className={`duel-score-card${activeSeat === 1 ? " active" : ""}`}>
-              <strong>P2</strong>
-              <span className="duel-stars">
-                {activeSeat === 1 ? myShipsLeft : pub.shipsLeft[1]} ships
-              </span>
-            </div>
-          </div>
-
           {pub.lastResults.length > 0 && (
-            <p role="status">
+            <p className="salvo-turn-banner" role="status">
               Previous salvo: {hitsLastTurn} hit{hitsLastTurn === 1 ? "" : "s"}
               {sunkLastTurn ? ` · ${sunkLastTurn} sunk!` : ""}
             </p>
           )}
 
-          <h3>
-            Target enemy waters ({aim.length}/{maxShots} shots)
-          </h3>
-          <FleetGrid
-            shots={myShots}
-            results={myResults}
-            selected={aim}
-            onToggle={toggleTarget}
-            label="Enemy waters target grid"
-          />
-
-          <div className="row" style={{ marginTop: 12 }}>
-            {isMail && turn === 0 && (
-              <button
-                type="button"
-                className="alt"
-                onClick={() => setMyFleet(autoPlaceFleet())}
-              >
-                Shuffle my fleet
-              </button>
-            )}
+          <div
+            className="salvo-board-tabs"
+            role="tablist"
+            aria-label="Board view"
+          >
             <button
               type="button"
-              disabled={busy || aim.length === 0 || (isLive && liveTurn !== activeSeat)}
-              onClick={
-                isMail
-                  ? fireMailVolley
-                  : isLive
-                    ? fireLiveVolley
-                    : fireLocalVolley
-              }
+              role="tab"
+              aria-selected={mobileBoard === "enemy"}
+              className="salvo-board-tab"
+              onClick={() => {
+                playTap();
+                hapticTap();
+                setMobileBoard("enemy");
+              }}
             >
-              {isLive && liveTurn !== activeSeat
-                ? "Waiting for opponent…"
-                : `Fire salvo (${aim.length})`}
+              Enemy Waters ({aim.length}/{maxShots})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileBoard === "own"}
+              className="salvo-board-tab"
+              onClick={() => {
+                playTap();
+                hapticTap();
+                setMobileBoard("own");
+              }}
+            >
+              My Fleet ({myShipsLeft}/3)
             </button>
           </div>
 
-          <details className="rules-disclosure" style={{ marginTop: 12 }}>
-            <summary>My fleet ({myShipsLeft}/3 floating)</summary>
-            <FleetGrid
-              fleet={activeFleet}
-              shots={enemyShots}
-              disabled
-              label="Your fleet status"
-            />
-          </details>
+          <div className="salvo-boards-dual">
+            <div
+              className={`salvo-board-card salvo-board-panel salvo-panel--enemy${mobileBoard === "enemy" ? " is-active" : ""}`}
+            >
+              <div className="salvo-board-head">
+                <h3 className="salvo-board-title">Enemy Waters</h3>
+                <span className="salvo-board-chip">
+                  {aim.length}/{maxShots} shots
+                </span>
+              </div>
+              <div className="salvo-grid-wrap">
+                <FleetGrid
+                  shots={myShots}
+                  results={myResults}
+                  selected={aim}
+                  onToggle={toggleTarget}
+                  disabled={isLive && liveTurn !== activeSeat}
+                  label="Enemy waters target grid"
+                />
+              </div>
+            </div>
+
+            <div
+              className={`salvo-board-card salvo-board-panel salvo-panel--own${mobileBoard === "own" ? " is-active" : ""}`}
+            >
+              <div className="salvo-board-head">
+                <h3 className="salvo-board-title">My Fleet</h3>
+                <span className="salvo-board-chip">
+                  {myShipsLeft}/3 floating
+                </span>
+              </div>
+              <div className="salvo-grid-wrap">
+                <FleetGrid
+                  fleet={activeFleet}
+                  shots={enemyShots}
+                  disabled
+                  label="Your fleet status"
+                />
+              </div>
+            </div>
+          </div>
         </>
       )}
 
       {isMail && gameId && (
-        <details className="rules-disclosure" style={{ marginTop: 10 }}>
+        <details className="salvo-backup-details">
           <summary>Match key backup (for switching browsers)</summary>
           <p>
             Export your encrypted local key to move this match between Safari,
@@ -749,6 +1007,6 @@ export default function Salvo({ mode, host, transport, fragment, onDone }: Props
           </div>
         </details>
       )}
-    </div>
+    </GameFrame>
   );
 }

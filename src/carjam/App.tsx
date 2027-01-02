@@ -844,7 +844,7 @@ export const App: React.FC = () => {
     printMode === 'fronts' ? pageCount : pageCount * 2;
 
   return (
-    <div className={`app-root mode-${appMode}`}>
+    <div className={`app-root mode-${appMode}`} data-game-palette="crimson">
       <header className="cj-top-strip no-print">
         <a href="/" className="cj-back-link" aria-label="Back to Open Game Shelf">
           <span aria-hidden="true">‹</span>
@@ -1194,6 +1194,8 @@ export const App: React.FC = () => {
               {appMode === 'single' && (
                 <button
                   type="button"
+                  className={showMoveRange ? 'active' : undefined}
+                  aria-pressed={showMoveRange}
                   onClick={() => {
                     setShowMoveRange((v) => !v);
                     setShowOptionsSheet(false);

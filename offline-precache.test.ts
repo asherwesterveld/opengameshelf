@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Plugin } from "vite";
+import { join } from "node:path";
 import config from "./vite.config";
 
 const fs = vi.hoisted(() => ({
@@ -54,5 +55,66 @@ describe("offline precache manifest", () => {
 
     expect(closeBundle).toThrow(`Offline precache manifest is missing ${category}`);
     expect(fs.writeFileSync).not.toHaveBeenCalled();
+  });
+});
+
+describe("zero external CDN dependencies", () => {
+  const externalHtmlRef = /<(?:link\b[^>]*\bhref|script\b[^>]*\bsrc)\s*=\s*["']https?:/i;
+  const externalCssRef = /(?:url\(\s*['"]?https?:|@import\s+(?:url\(\s*)?['"]?https?:)/i;
+
+  function collectFiles(
+    actualFs: typeof import("node:fs"),
+    dir: string,
+    exts: string[],
+  ): string[] {
+    if (!actualFs.existsSync(dir)) return [];
+    const results: string[] = [];
+    for (const entry of actualFs.readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        results.push(...collectFiles(actualFs, full, exts));
+      } else if (exts.some((ext) => entry.name.endsWith(ext))) {
+        results.push(full);
+      }
+    }
+    return results;
+  }
+
+  it("has no external CDN links, scripts, or CSS url(http...) in source HTML, CSS, or self-hosted fonts", async () => {
+    const actualFs = await vi.importActual<typeof import("node:fs")>("node:fs");
+    expect(actualFs.existsSync("public/fonts/fraunces-latin.woff2")).toBe(true);
+
+    for (const htmlPath of ["index.html", "carjam.html"]) {
+      const html = actualFs.readFileSync(htmlPath, "utf8");
+      expect(html, htmlPath).not.toMatch(externalHtmlRef);
+      expect(html, htmlPath).not.toMatch(externalCssRef);
+    }
+
+    for (const cssPath of collectFiles(actualFs, "src", [".css"])) {
+      const css = actualFs.readFileSync(cssPath, "utf8");
+      expect(css, cssPath).not.toMatch(externalCssRef);
+    }
+
+    for (const publicHtml of collectFiles(actualFs, "public", [".html"])) {
+      const html = actualFs.readFileSync(publicHtml, "utf8");
+      expect(html, publicHtml).not.toMatch(externalHtmlRef);
+      expect(html, publicHtml).not.toMatch(externalCssRef);
+    }
+  });
+
+  it("has no external CDN links, scripts, or CSS url(http...) in built dist/ when present", async () => {
+    const actualFs = await vi.importActual<typeof import("node:fs")>("node:fs");
+    if (!actualFs.existsSync("dist/index.html")) return;
+
+    for (const htmlPath of collectFiles(actualFs, "dist", [".html"])) {
+      const html = actualFs.readFileSync(htmlPath, "utf8");
+      expect(html, htmlPath).not.toMatch(externalHtmlRef);
+      expect(html, htmlPath).not.toMatch(externalCssRef);
+    }
+
+    for (const cssPath of collectFiles(actualFs, "dist", [".css"])) {
+      const css = actualFs.readFileSync(cssPath, "utf8");
+      expect(css, cssPath).not.toMatch(externalCssRef);
+    }
   });
 });

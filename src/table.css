@@ -13,11 +13,12 @@
 }
 .race-board {
   display: block;
-  background: #3d392d;
+  background: var(--bg-surface, #232725);
+  border: 1px solid var(--game-edge, rgba(255, 255, 255, 0.12));
   border-radius: 14px;
-  box-shadow: 0 4px #100f0d;
+  box-shadow: none;
   width: min(100%, 62svh, 560px);
-  margin: 10px auto;
+  margin: 0 auto;
 }
 .players,
 .race-controls,
@@ -37,24 +38,29 @@
   border-radius: 6px;
 }
 .race-controls {
-  margin-top: 14px;
+  margin-top: 0;
   flex-wrap: wrap;
-}
-.race-controls #roll {
-  flex: 1;
-  min-height: 55px;
-  font-size: 18px;
-  box-shadow: inset 0 -4px #b27f38;
+  flex-shrink: 0;
+  justify-content: center;
+  min-height: 36px;
 }
 .last-roll {
   display: flex;
   align-items: center;
   gap: 8px;
   text-align: left;
-  color: #f3dfb8;
+  color: var(--text-primary, #f3efe6);
   font-size: 13px;
-  background: #30342d;
-  padding: 6px 9px;
+  background: var(--bg-surface, #232725);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.09));
+  border-radius: 10px;
+  padding: 6px 10px;
+  min-height: 40px;
+  box-shadow: none;
+}
+.race-goal-hint {
+  font-size: 12.5px;
+  color: var(--text-secondary, #a5aba7);
 }
 .pip {
   width: 40px;
@@ -147,17 +153,6 @@
 .ledger button:not(:disabled):hover {
   background: #494c36;
 }
-@media (max-height: 840px) {
-  body:has(.race-game, .ledger) header {
-    padding: 9px 0;
-  }
-  body:has(.race-game, .ledger) main {
-    padding-top: 10px;
-  }
-  .play:has(.race-game, .ledger) #status {
-    margin: 4px 0;
-  }
-}
 #grid button.fresh {
   box-shadow: inset 0 0 0 2px currentColor;
 }
@@ -181,111 +176,345 @@
   border-radius: 12px;
   background: #393324;
 }
-.race-controls #roll {
-  padding-inline: 10px;
+.game-status-strip #winner {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--game-paper);
+  border: 1px solid var(--game-edge);
+  color: var(--game-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+}
+.rematch-host {
+  display: contents;
+}
+.game-action-hint {
+  flex: 1;
+  text-align: center;
+  font: 600 13.5px/1.3 system-ui;
+  color: var(--text-secondary, #a5aba7);
+  padding: 8px 4px;
+}
+
+/* Snakes & Ladders — 4-Zone Gold Dark-Tabletop Layout */
+.race-frame .game-status-strip,
+.pebbles-frame .game-status-strip,
+.edges-frame .game-status-strip {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.race-frame .game-status-main,
+.pebbles-frame .game-status-main,
+.edges-frame .game-status-main {
+  flex: 0 1 auto;
+}
+.race-score-pills,
+.pebble-turn-pills,
+.edge-score-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.race-pill {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.race-pill-mark {
+  color: var(--game-ink, #f6c97b);
+}
+.race-frame .game-play-area {
+  justify-content: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.race-frame .race-game {
+  flex: 1;
+  min-height: 220px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  container-type: size;
+}
+.race-frame .race-board {
+  width: min(100cqw, calc(100cqh - 68px));
+  height: min(100cqw, calc(100cqh - 68px));
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 4px;
+}
+@media (max-height: 580px), (min-width: 768px) and (max-height: 620px) {
+  .race-frame .race-game {
+    container-type: normal;
+    min-height: 0;
+  }
+  .race-frame .race-board {
+    width: min(100%, 340px);
+    height: auto;
+  }
+}
+
+/* Edge Market — 4-Zone Plum Dark-Tabletop Layout */
+.edge-vs {
+  font: 600 10.5px/1 system-ui;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary, #a5aba7);
+}
+.edges-frame .game-play-area {
+  justify-content: center;
+  gap: 10px;
+  padding-bottom: 10px;
+}
+.edges-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.edges-frame .bank.market {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: center;
+  gap: 10px;
+  padding: 6px 0;
+  width: 100%;
+}
+.edges-frame .bank.market[data-count="1"],
+.edges-frame .bank.market[data-count="2"],
+.edges-frame .bank.market[data-count="3"] {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 128px));
+  justify-content: center;
+}
+.edges-frame .market-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+  max-width: none;
+  min-height: clamp(114px, 21svh, 184px);
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: var(--bg-surface, #232725);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.09));
+  color: var(--text-primary, #f3efe6);
+  box-shadow: none;
+  transform: none;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+}
+.edges-frame .market-card.edge-active {
+  background: var(--game-paper, #483443);
+  border: 1.5px solid var(--game-ink, #edadd0);
+  color: var(--text-primary, #f3efe6);
+}
+.edges-frame .market-card.edge-active:not(:disabled):hover {
+  background: var(--game-base, #5e4153);
+  transform: translateY(-2px);
+}
+.edges-frame .market-card:disabled:not(.edge-active) {
+  background: #1d211f;
+  border-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary, #a5aba7);
+  opacity: 0.8;
+}
+.edges-frame .market-card-value {
+  font: 700 clamp(22px, 5vw, 28px)/1 'Fraunces', Georgia, serif;
+}
+.edges-frame .market-card svg {
+  display: block;
+  width: 100%;
+  height: clamp(46px, 9svh, 80px);
+  max-height: 82px;
+  fill: var(--game-ink, #edadd0);
+}
+.edges-frame .market-card:nth-child(even) svg {
+  fill: var(--accent-gold, #f2c45a);
+}
+.edges-frame .market-card:disabled:not(.edge-active) svg {
+  opacity: 0.55;
+}
+.edges-frame .edge-cue {
+  display: block;
+  font: 700 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary, #a5aba7);
+  margin-top: 2px;
+}
+.edges-frame .market-card.edge-active .edge-cue {
+  color: var(--game-ink, #edadd0);
+}
+.edge-action-btn {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(13.5px, 3.6vw, 16px) !important;
+  padding: 10px 8px;
   white-space: nowrap;
 }
-.bank.market {
+@media (min-width: 768px) {
+  .edges-frame .bank.market {
+    max-width: 680px;
+    margin-inline: auto;
+    gap: 14px;
+  }
+  .edges-frame .bank.market[data-count="1"],
+  .edges-frame .bank.market[data-count="2"],
+  .edges-frame .bank.market[data-count="3"],
+  .edges-frame .bank.market[data-count="4"] {
+    grid-template-columns: repeat(auto-fit, minmax(112px, 152px));
+  }
+  .edges-frame .market-card {
+    min-height: clamp(150px, 26svh, 210px);
+    padding: 14px 10px;
+  }
+}
+
+/* Pebble Banks — 4-Zone Olive Dark-Tabletop Layout */
+.pebbles-frame .game-play-area {
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.pebbles-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pebbles-frame .bank.stones {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 3px;
-  justify-content: center;
-  padding: 16px 0;
-}
-.market button {
-  background: #efe0bc;
-  border: 2px solid #b2976c;
-  box-shadow: 0 4px #9f8455;
-  width: 100%;
-  max-width: 112px;
-  justify-self: center;
-  padding: 6px 0;
-  color: #313130;
-  border-radius: 6px;
-  font-size: 21px;
-}
-.market button:disabled {
-  background: #c7bb9f;
-  color: #483e35;
-}
-.market button:enabled {
-  border-color: #ffbc32;
-  box-shadow:
-    0 0 0 1px #ffbc32,
-    0 6px #b47514;
-  transform: translateY(-6px);
-}
-.market button:enabled:hover {
-  transform: translateY(-10px);
-}
-.market svg {
-  display: block;
-  fill: #a54233;
-  max-height: 100px;
-  width: 100%;
-  height: 80px;
-}
-.market button:nth-child(even) svg {
-  fill: #28615e;
-}
-.bank.stones,
-.stone-actions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   text-align: center;
-  gap: 7px;
+  gap: 10px;
+  align-items: stretch;
 }
-.basin {
-  margin: 8px 0;
+.pebble-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 6px;
+}
+.pebble-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--bg-surface, #232725);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.09));
+  flex-shrink: 0;
+}
+.pebble-col-head small {
+  color: var(--text-secondary, #a5aba7);
+}
+.pebble-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--game-paper, #293021);
+  border: 1px solid var(--game-edge, #656e4b);
+  color: var(--game-ink, #c6cd7b);
+  font: 700 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.pebbles-frame .basin {
+  flex: 1;
+  min-height: 110px;
+  margin: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  background: #242826;
-  box-shadow: inset 0 5px 10px #0007;
-  border: 4px solid #705a42;
-  border-radius: 48px;
-  min-height: clamp(160px, 28svh, 280px);
-  padding: 12px 0;
-  color: #b4ad94;
-  font-size: 14px;
+  gap: clamp(4px, 1svh, 8px);
+  background: var(--bg-surface, #232725);
+  box-shadow: inset 0 6px 14px rgba(0, 0, 0, 0.35);
+  border: 1.5px solid var(--game-edge, #656e4b);
+  border-radius: 20px;
+  padding: 10px 8px;
+  color: var(--text-secondary, #a5aba7);
+  font-size: 13px;
 }
-.basin i {
+.pebbles-frame .basin.empty {
+  border-style: dashed;
+  border-color: var(--border-subtle, rgba(255, 255, 255, 0.09));
+  justify-content: center;
+}
+.basin-empty {
+  font: 600 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary, #a5aba7);
+}
+.pebbles-frame .basin i {
   display: block;
-  width: 55%;
-  height: 40px;
+  flex: 0 1 44px;
+  min-height: 18px;
+  width: min(72%, 74px);
+  height: clamp(18px, 4.5svh, 44px);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   background: radial-gradient(
-    ellipse at 28% 21%,
-    #f7f8cf,
-    #a6ceb7 18%,
-    #447775 65%,
-    #1c3939
+    ellipse at 30% 24%,
+    #eef3c2,
+    var(--game-ink, #c6cd7b) 22%,
+    var(--game-base, #424831) 68%,
+    var(--game-paper, #293021)
   );
-  border-radius: 65% 46% 60% 47%;
-  box-shadow: 0 4px 5px #101714;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s ease, outline-color 0.12s ease;
 }
-.basin i:nth-child(even) {
-  transform: rotate(12deg);
+.pebbles-frame .basin i:nth-child(even) {
+  transform: rotate(6deg);
   background: radial-gradient(
-    ellipse at 28% 21%,
-    #fff1c9,
-    #dfb681 22%,
-    #99503b 66%,
-    #54251b
+    ellipse at 30% 24%,
+    #e2ecc0,
+    #9ab078 24%,
+    var(--game-edge, #656e4b) 68%,
+    #22291c
   );
 }
-.stone-actions {
+.pebbles-frame .stone-actions {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(3, auto);
   grid-auto-flow: column;
-  align-items: start;
+  gap: 6px 10px;
+  align-items: stretch;
+  text-align: center;
 }
-.stone-actions button {
-  padding: 8px 0;
+.pebbles-frame .stone-actions button {
+  min-height: 44px;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: var(--bg-surface-elevated, #2c312e);
+  border: 1px solid var(--game-edge, #656e4b);
+  color: var(--game-ink, #c6cd7b);
+  font: 600 13.5px/1 system-ui;
   text-transform: capitalize;
+  box-shadow: none;
 }
-.stone-actions button:disabled {
-  opacity: 0.55;
+.pebbles-frame .stone-actions button:not(:disabled):hover {
+  background: var(--game-paper, #293021);
+  border-color: var(--game-ink, #c6cd7b);
+}
+.pebbles-frame .stone-actions button:disabled {
+  opacity: 0.45;
 }
 
 /* Active player highlight across table games */
@@ -1203,15 +1432,86 @@ button.hv-cell:disabled {
   }
 }
 
+.hv-slots {
+  flex-shrink: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.hv-slots:empty,
+.hv-slots #send:empty,
+.hv-slots #extra:empty {
+  display: none;
+}
+
+.hv-slots #send,
+.hv-slots #extra {
+  display: grid;
+  gap: 6px;
+}
+
+.hv-shell:has(.hv-dock) .hv-slots {
+  max-height: 22dvh;
+  overflow-y: auto;
+}
+
+.hv-slots .mail-hint,
+.hv-slots > #extra > p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
 @media (min-width: 768px) {
+  .hv-shell {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+  }
   .hv-board {
-    --hv-badge-size: 52px;
-    gap: 14px;
-    padding: 14px;
+    --hv-badge-size: 48px;
+    gap: 12px;
+    padding: 12px;
   }
   .hv-dock {
-    max-width: 560px;
+    max-width: 480px;
     width: 100%;
     margin-inline: auto;
+    padding-bottom: 6px;
+  }
+  .hv-dice {
+    max-width: 360px;
+    width: 100%;
+    margin-inline: auto;
+  }
+  .hv-action-bar {
+    max-width: 440px;
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 760px) {
+  .hv-shell {
+    gap: 5px;
+  }
+  .hv-board {
+    --hv-badge-size: 40px;
+    padding: 8px;
+    gap: 8px;
+  }
+  .hv-mini-die {
+    max-width: 22px;
+    max-height: 22px;
+  }
+  .hv-dice {
+    max-width: 300px;
+  }
+  .hv-dock {
+    gap: 5px;
+    padding-bottom: 2px;
+  }
+  .hv-roll-btn {
+    min-height: 44px;
   }
 }

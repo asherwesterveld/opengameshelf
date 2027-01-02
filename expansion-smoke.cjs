@@ -19,6 +19,7 @@ async function run() {
     const game = page.locator('.play .ogs-expansion');
     const button = (name) => game.getByRole('button', { name, exact: true });
     const heading = (name) => game.getByRole('heading', { name, exact: true });
+    const title = (name) => page.locator('#gameStripTitle').getByText(name, { exact: true }).waitFor();
     const board = game.locator('[data-board]');
     const cell = (column, row) => board.locator(`button[data-column="${column}"][data-row="${row}"]`);
     const text = (value) => game.getByText(value, { exact: true }).waitFor();
@@ -29,7 +30,7 @@ async function run() {
     };
 
     await page.goto(`${root}#veil`);
-    await heading('Veil Run').waitFor();
+    await title('Veil Run');
     const playDuel = async (draw) => {
       for (let leg = 0; leg < 6; leg++) {
         const runner = leg % 2 + 1;
@@ -64,7 +65,7 @@ async function run() {
     await finishes(2);
 
     await page.goto(`${root}#orbit`);
-    await heading('Orbit Lines').waitFor();
+    await title('Orbit Lines');
     for (const [index, answer] of answers.entries()) {
       const level = index + 1;
       const check = button('Check path');

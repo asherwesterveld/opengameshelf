@@ -14,7 +14,7 @@ export type UserPrefs = {
 
 const LIB_KEY = "ogs:library:v1";
 const PREFS_KEY = "ogs:prefs:v1";
-const VALID_MODES = new Set(["all", "solo", "local", "mail", "live"]);
+const VALID_MODES = new Set(["all", "solo", "local", "mail", "live", "ble"]);
 
 export function readLibraryPrefs(): LibraryPrefs {
   const fresh: LibraryPrefs = {

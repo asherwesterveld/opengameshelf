@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { jumps, match } from "./engine/games";
 import { center, journey } from "./engine/race";
-import { playRoll } from "./shell/sound";
 import "./table.css";
 const colors = ["#f6bc48", "#58c7d2", "#f58c89", "#bb9cf6"];
 const symbols = ["◆", "●", "▲", "■"];
@@ -123,7 +122,6 @@ export function Race({
 }) {
   const [repeat, replay] = useState(0);
   const actor = (log.length - 1) % totals.length,
-    nextPlayer = log.length % totals.length,
     die = Number(log.at(-1) || 0);
   const origin = log
     ? match("race", log.slice(0, -1), totals.length).totals[actor]
@@ -138,21 +136,7 @@ export function Race({
   const duration = die * 0.105 + (jump ? (jump.up ? 0.45 : 0.75) : 0);
   const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
-    <div className="race-game">
-      <div className="players">
-        {totals.map((v, i) => (
-          <span
-            key={i}
-            className={play && nextPlayer === i ? "active" : ""}
-            style={{ borderColor: colors[i] }}
-          >
-            <b style={{ color: colors[i] }}>
-              {symbols[i]} P{i + 1}
-            </b>{" "}
-            {v || "Start"}
-          </span>
-        ))}
-      </div>
+    <div className="race-game" data-has-play={play ? "1" : "0"}>
       <svg
         key={`${log}:${repeat}`}
         className="race-board"
@@ -258,6 +242,7 @@ export function Race({
       <div className="race-controls">
         {trip ? (
           <button
+            type="button"
             className="last-roll"
             disabled={!motion}
             aria-label="Replay last roll"
@@ -267,7 +252,7 @@ export function Race({
             <span>
               P{actor + 1} rolled {die}
               {trip.bounced ? " · bounced" : ""}
-              <br />
+              {" · "}
               {origin || "Start"} → {trip.land}
               {jump
                 ? ` ${jump.up ? "↗ climbed" : "↘ slid"} to ${trip.end}`
@@ -275,40 +260,9 @@ export function Race({
             </span>
           </button>
         ) : (
-          <span>First to 36 wins</span>
+          <span className="race-goal-hint">First to 36 wins · Tap ? for routes</span>
         )}
       </div>
-      <details>
-        <summary>Rules & routes · {log.length} rolls</summary>
-        <p>
-          Follow the winding numbers. Climb from a ladder’s foot or slide from a
-          snake’s head. Bounce back any extra steps past 36. After 512 rolls,
-          highest space wins.
-        </p>
-        {[true, false].map((up) => (
-          <p key={String(up)}>
-            {up ? "Ladders" : "Snakes"} ·{" "}
-            {routes
-              .filter((r) => r.up === up)
-              .map((r) => `${r.from} → ${r.to}`)
-              .join(" · ")}
-          </p>
-        ))}
-      </details>
-      {play && (
-        <div className="game-action-bar">
-          <button
-            id="roll"
-            className="cta-primary"
-            onClick={() => {
-              playRoll();
-              play();
-            }}
-          >
-            Roll die
-          </button>
-        </div>
-      )}
     </div>
   );
 }

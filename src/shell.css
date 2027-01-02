@@ -14,4 +14,14 @@
   --shelf-line: #45493f;
   --shelf-muted: #c3bda9;
   --shelf-green: #b7c47c;
+
+  --bg-base: #191c1b;
+  --bg-surface: #232725;
+  --bg-surface-elevated: #2c312e;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --text-primary: #f3efe6;
+  --text-secondary: #a5aba7;
+  --accent-gold: #f2c45a;
+  --accent-gold-text: #191c1b;
+  --accent-olive: #8fa86b;
 }

@@ -5,7 +5,14 @@ const origin = process.env.CARJAM_ORIGIN || 'http://127.0.0.1:4291';
 const entry = `${origin}/carjam.html`;
 
 async function main() {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/run/current-system/sw/bin/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({
+    executablePath:
+      process.env.CHROMIUM ||
+      process.env.CHROME ||
+      process.env.CHROME_PATH ||
+      '/run/current-system/sw/bin/chromium',
+    args: ['--no-sandbox'],
+  });
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     page.setDefaultTimeout(10000);
@@ -35,6 +42,10 @@ async function main() {
       assert(width>=1050 ? rail.x+rail.width<=board.x : rail.y+rail.height<=board.y);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`Car Jam overflow at ${width}`);
     }
+    await page.getByRole('button', { name: 'Game options', exact: true }).click();
+    await page.getByRole('button', { name: /Print Studio/ }).waitFor();
+    await page.getByRole('button', { name: 'Close options', exact: true }).click();
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByRole('button', { name: 'About Car Jam and credits' }).click();
     const guide = page.getByRole('link', { name: /Read the 51-Move & Print Guide/ });
     assert.equal(await guide.getAttribute('href'), '/carjam/guide.html');

@@ -1,3 +1,4 @@
+import "./games.css";
 import { crypt, enc, pack, random } from "../crypto/legacy";
 import {
   advanceEnvelope,
@@ -5,7 +6,11 @@ import {
   detectInAppBrowser,
   openEnvelope,
 } from "../crypto/envelope";
+import { canShare, shareTurn } from "../share";
+import { mountGameShell } from "../shell/gameDom";
+import { registerGameMenu } from "../shell/gameMenu";
 import { playTap, playWin } from "../shell/sound";
+import { hapticTap } from "../shell/storage";
 import {
   $,
   bumpEpoch,
@@ -18,7 +23,6 @@ import {
   output,
   rematch,
   saves,
-  show,
 } from "./dom";
 
 // A transcript is the entire state. Replay before rendering, never trust a supplied board.
@@ -57,9 +61,25 @@ export function replay(log: string) {
 
 export function triplet(mode: string, enter: (id: string) => void) {
   enter("triplet");
-  show(
-    `<div class=play><small>${mode}</small><h2>Triplet</h2><p>Make three in a row, including diagonals.</p><div class="game-status-strip"><div id=status role=status></div><span class="game-status-mode">${mode}</span></div><div class="game-play-area"><div class="triplet-players" id="tripletTurn"><span data-p="0">◆ P1</span><span data-p="1">○ P2</span></div><div id=grid></div><section id=send></section><div id=extra></div></div></div>`,
-  );
+  const shell = mountGameShell({
+    title: "Triplet",
+    mode,
+    desc: "Make three in a row, including diagonals.",
+    playClass: "triplet-play",
+  });
+  shell.statusEl.className = "game-status-pill";
+
+  const mainStatus = document.createElement("div");
+  mainStatus.className = "game-status-main";
+  const turnEl = document.createElement("div");
+  turnEl.className = "triplet-players";
+  turnEl.id = "tripletTurn";
+  turnEl.innerHTML = `<span data-p="0">◆ P1</span><span data-p="1">○ P2</span>`;
+  mainStatus.append(turnEl, shell.statusEl);
+  shell.statusStrip.insertBefore(mainStatus, shell.modeEl);
+
+  shell.body.innerHTML = `<div class="ogs-board-stage"><div id="grid"></div></div>`;
+  return shell;
 }
 
 export function board(
@@ -78,9 +98,11 @@ export function board(
           : "";
     }
   }
-  $("status").textContent =
+  const statusEl = $("status");
+  statusEl.textContent =
     s.result ||
-    (allowed ? `Your turn · ${turnP ? "○" : "◆"}` : "Waiting for your friend");
+    (allowed ? `Your turn · ${turnP ? "○" : "◆"}` : "Waiting for friend");
+  statusEl.classList.toggle("active", Boolean(s.result));
   grid(
     4,
     (b, i) => {
@@ -94,9 +116,58 @@ export function board(
     },
     (i) => {
       playTap();
+      hapticTap();
       play(log + i.toString(16));
     },
   );
+}
+
+function setTripletBar(actions: HTMLElement[]) {
+  const bar = document.getElementById("gameActionBar");
+  if (!bar) return;
+  bar.replaceChildren(...actions);
+  bar.hidden = actions.length === 0;
+}
+
+function makeTripletNewButton(label: string, onClick: () => void) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "alt";
+  btn.textContent = label;
+  btn.onclick = () => {
+    playTap();
+    hapticTap();
+    onClick();
+  };
+  return btn;
+}
+
+function makeTripletShareButton(getText: () => string) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "alt";
+  btn.textContent = "Share";
+  btn.onclick = () => {
+    playTap();
+    hapticTap();
+    const text = getText();
+    if (canShare()) {
+      void shareTurn("Triplet · Open Game Shelf", text, link("triplet"));
+      return;
+    }
+    navigator.clipboard
+      ?.writeText(`${text}\n${link("triplet")}`)
+      .then(() => {
+        btn.textContent = "Copied";
+        window.setTimeout(() => {
+          if (btn.isConnected) btn.textContent = "Share";
+        }, 1500);
+      })
+      .catch(() => {
+        fail("Copy manually: " + link("triplet"));
+      });
+  };
+  return btn;
 }
 
 export function localTriplet(
@@ -104,17 +175,28 @@ export function localTriplet(
   enter: (id: string) => void,
 ) {
   if (replay(start).result) throw Error();
+  const restart = () => {
+    saves.remove("triplet");
+    localTriplet("", enter);
+  };
   triplet("Pass & play", enter);
+  registerGameMenu({ onNewGame: restart });
+  const newBtn = makeTripletNewButton("New game", restart);
+  setTripletBar([newBtn]);
+
   const next = (log: string) => {
     board(log, true, next);
-    if (replay(log).result) {
+    const res = replay(log).result;
+    if (res) {
       playWin();
       saves.finish("triplet");
+      const shareBtn = makeTripletShareButton(() => `Triplet · ${res}`);
+      setTripletBar([shareBtn]);
       rematch(() => localTriplet("", enter));
     } else {
       if (log) checkpoint("triplet", { log });
       $("status").textContent =
-        `Player ${1 + (log.length % 2)} to move · ${log.length % 2 ? "○" : "◆"}`;
+        `P${1 + (log.length % 2)} to move · ${log.length % 2 ? "○" : "◆"}`;
     }
   };
   next(start);
@@ -127,6 +209,11 @@ export function mail(
 ) {
   const token = bumpEpoch();
   triplet("By message · encrypted", enter);
+  registerGameMenu({ onNewGame: () => localTriplet("", enter) });
+  setTripletBar([
+    makeTripletNewButton("New game", () => localTriplet("", enter)),
+  ]);
+
   $("extra").innerHTML =
     `<label for=key>Game key · save for every turn</label><input readonly id=key><p>Send this key once through a separate trusted channel. Anyone with it can read or make moves. Use only the latest link.</p>`;
   $<HTMLInputElement>("key").value = key;
@@ -157,7 +244,11 @@ export function mailV2(
   enter: (id: string) => void,
 ) {
   const token = bumpEpoch();
+  const restart = () => mailV2(undefined, enter);
   triplet("By message · v2 encrypted", enter);
+  registerGameMenu({ onNewGame: restart });
+  setTripletBar([makeTripletNewButton("New game", restart)]);
+
   if (detectInAppBrowser()) {
     $("extra").innerHTML =
       `<div class="salvo-banner" role="alert">In-app browser detected. Open this link in Safari or Chrome so your match keys stay saved.</div>`;
@@ -197,6 +288,8 @@ export function mailV2(
       const state = replay(log);
       if (state.result) {
         board(log, false, () => {});
+        setTripletBar([]);
+        rematch(restart);
         return;
       }
       $("send").innerHTML =
@@ -211,6 +304,7 @@ export function mailV2(
           );
           if (token === epoch) {
             const done = Boolean(replay(next).result);
+            if (done) playWin();
             output(
               link(nextFrag),
               done ? "Share final result" : "Send this v2 turn link",

@@ -281,9 +281,7 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
                 </span>
               </div>
               <div className="single-moves-badge">
-                {playerMoves > 0
-                  ? `${playerMoves} / ${card.moveCount} MOVES`
-                  : `${card.moveCount} MOVES`}
+                {`${playerMoves} / ${card.moveCount} MOVES`}
               </div>
             </>
           ) : (
