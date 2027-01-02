@@ -46,7 +46,19 @@ describe("shell storage & backups", () => {
       players: "2",
       favoritesOnly: true,
       favorites: ["high-five", "car-jam"],
+      sort: "featured",
     });
+
+    saveLibraryPrefs({
+      mode: "all",
+      q: "",
+      category: "",
+      players: "",
+      favoritesOnly: false,
+      favorites: [],
+      sort: "az",
+    });
+    expect(readLibraryPrefs().sort).toBe("az");
 
     saveUserPrefs({ haptics: false, sound: true });
     expect(readUserPrefs()).toEqual({
