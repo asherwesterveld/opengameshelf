@@ -50,7 +50,7 @@ const PRINTABLE_IDS = new Set([
       await p.locator('#shelfCards .ogs-card:visible .ogs-card-title').allTextContents(),
       ['High Five'],
     );
-    await p.click('#shelfClearAll');
+    await p.fill('#shelfSearch', '');
 
     const ids = await p
       .locator('#shelfCards .ogs-card')
