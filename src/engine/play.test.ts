@@ -19,6 +19,26 @@ it("combines player counts with transport restrictions", () => {
   expect(available("veil", "mail", 2)).toBe(false);
   expect(available("duel", "mail", 2, true)).toBe(false);
   expect(available("solo", "solo", 1)).toBe(true);
+
+  expect(available("dice", "solo", 1)).toBe(true);
+  expect(available("dice", "solo", 2)).toBe(false);
+  expect(available("veil", "solo", 1)).toBe(true);
+  expect(available("duel", "solo", 1)).toBe(true);
+  expect(available("salvo", "solo", 1)).toBe(true);
+  expect(available("local", "solo", 1)).toBe(true);
+
+  expect(available("cornerstone", "mail", 2)).toBe(true);
+  expect(available("cornerstone", "mail", 3)).toBe(false);
+  expect(available("cornerstone", "live", 4)).toBe(true);
+  expect(available("cornerstone", "solo", 1)).toBe(true);
+
+  expect(available("connect4", "mail", 2)).toBe(true);
+  expect(available("connect4", "live", 2)).toBe(true);
+  expect(available("chess", "mail", 2)).toBe(true);
+  expect(available("chess", "solo", 1)).toBe(true);
+  expect(available("sudoku", "solo", 1)).toBe(true);
+  expect(available("sudoku", "local", 2)).toBe(false);
+  expect(available("unknown", "all", 0)).toBe(false);
 });
 it("uses UTC dates and idempotent streaks, including gaps", () => {
   const first = daily(Date.parse("2026-12-31T23:59Z"));

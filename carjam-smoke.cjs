@@ -1,18 +1,25 @@
+const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 
-const origin = process.env.CARJAM_ORIGIN || 'http://127.0.0.1:4291';
+const origin =
+  process.env.CARJAM_ORIGIN ||
+  (process.env.BASE ? new URL(process.env.BASE).origin : 'http://127.0.0.1:4291');
 const entry = `${origin}/carjam.html`;
 
+function launchOptions() {
+  const exe =
+    process.env.CHROMIUM ||
+    process.env.CHROME ||
+    process.env.CHROME_PATH ||
+    (fs.existsSync('/run/current-system/sw/bin/chromium')
+      ? '/run/current-system/sw/bin/chromium'
+      : undefined);
+  return { ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] };
+}
+
 async function main() {
-  const browser = await chromium.launch({
-    executablePath:
-      process.env.CHROMIUM ||
-      process.env.CHROME ||
-      process.env.CHROME_PATH ||
-      '/run/current-system/sw/bin/chromium',
-    args: ['--no-sandbox'],
-  });
+  const browser = await chromium.launch(launchOptions());
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     page.setDefaultTimeout(10000);
@@ -101,9 +108,27 @@ async function main() {
     await other.mouse.up();
     await other.getByRole('dialog', { name: 'Puzzle solved' }).waitFor();
     assert.equal(await other.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+
+    // Also verify Car Jam SPA embed inside the 3-Tab Shell (zero reload / white flash)
+    const spa = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    spa.setDefaultTimeout(10000);
+    spa.on('pageerror', error => errors.push(error.message));
+    await spa.goto(`${origin}/`);
+    await spa.click('#bottomNav [data-tab="shelf"]');
+    await spa.click('#shelfCards .ogs-card[data-game="car"]');
+    await spa.click('#launchSheet [data-launch-mode="solo"]');
+    await spa.locator('.app-root.embedded .single-board-svg').waitFor();
+    assert.equal(await spa.locator('.cj-top-strip').count(), 0, 'Embedded Car Jam must omit standalone cj-top-strip');
+    assert.equal(await spa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await spa.click('#overflowBtn');
+    await spa.locator('#overflowSheet [data-extra-idx]').first().waitFor();
+    await spa.click('#ovBack');
+    await spa.locator('#bottomNav').waitFor();
+    await spa.close();
+
     assert.deepEqual(errors, []);
     assert.deepEqual(unexpectedOrigins, []);
-    console.log('Car Jam browser smoke passed');
+    console.log('Car Jam browser smoke passed (standalone + embedded SPA)');
   } finally {
     await browser.close();
   }

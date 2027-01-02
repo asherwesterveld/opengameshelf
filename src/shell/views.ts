@@ -1,4 +1,5 @@
 import { cardArt, heroArt } from "../library/art.js";
+import type { CarJamMenuAction } from "../carjam/App";
 import {
   GAME_REGISTRY,
   RESUMABLE_GAME_IDS,
@@ -93,12 +94,22 @@ export function openRulesSheet(title: string, rulesText: string) {
 export function openOverflowSheet(opts: {
   title: string;
   printable?: boolean;
+  extraActions?: CarJamMenuAction[];
   onNewGame?: () => void;
   onPrint?: () => void;
   onBack: () => void;
 }) {
   const sheet = $("overflowSheet");
   const rows: string[] = [];
+  const extraActions = opts.extraActions ?? [];
+  extraActions.forEach((act, idx) => {
+    const metaHtml = act.meta
+      ? `<small style="color:var(--text-secondary)">${act.meta}</small>`
+      : "";
+    rows.push(
+      `<button type="button" data-extra-idx="${idx}" class="launch-mode-btn secondary${act.active ? " active" : ""}" aria-pressed="${Boolean(act.active)}"><span>${act.label}</span>${metaHtml}</button>`,
+    );
+  });
   if (opts.onNewGame) {
     rows.push(
       `<button type="button" id="ovNewGame" class="launch-mode-btn secondary"><span>New game</span><span aria-hidden="true">↻</span></button>`,
@@ -115,6 +126,16 @@ export function openOverflowSheet(opts: {
   sheet.innerHTML = `<div class="sheet-handle"></div><div class="sheet-head"><h2>${opts.title}</h2><button type="button" id="ovCloseBtn" class="link-gold">Done</button></div><div class="launch-modes">${rows.join("")}</div>`;
   openModalSheet("overflowSheet");
   $("ovCloseBtn").onclick = closeAllSheets;
+  for (const btn of sheet.querySelectorAll<HTMLButtonElement>("[data-extra-idx]")) {
+    const idx = Number(btn.dataset.extraIdx);
+    const act = extraActions[idx];
+    if (act) {
+      btn.onclick = () => {
+        closeAllSheets();
+        act.onSelect();
+      };
+    }
+  }
   const newBtn = document.getElementById("ovNewGame");
   if (newBtn && opts.onNewGame) {
     newBtn.onclick = () => {
@@ -153,6 +174,7 @@ export type ShellCallbacks = {
     seats?: number,
   ) => void;
   resumeGame: (gameId: string, data: Record<string, unknown>) => void;
+  openCarJam: (opts?: { mode?: "single" | "bulk"; code?: string }) => void;
   openDaily: () => void;
   openJoinFragment: (fragment: string) => void;
   rerender: (opts?: { keepSheets?: boolean }) => void;
@@ -192,11 +214,12 @@ export function openJoinSheet(cb: ShellCallbacks) {
     if (trimmed.includes("carjam") && trimmed.includes("code=")) {
       closeAllSheets();
       const idx = trimmed.indexOf("?");
-      location.href = carJamEntry() + (idx >= 0 ? trimmed.slice(idx) : "");
+      const code = idx >= 0 ? new URLSearchParams(trimmed.slice(idx)).get("code") || undefined : undefined;
+      cb.openCarJam({ mode: "single", code });
       return;
     }
     const fragment = trimmed.split("#").pop() || "";
-    if (!/^(?:[dgt]1\.|e2\.|join[._]|live=)[A-Za-z0-9._-]+$/.test(fragment)) {
+    if (!/^(?:[dgt]1\.|e2\.|e3_|join[._]|live=)[A-Za-z0-9._-]+$/.test(fragment)) {
       showToast("Paste a complete game link first");
       return;
     }
@@ -226,10 +249,14 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
     live: "Live",
     ble: "Bluetooth",
   };
+  const rawModes =
+    native && g.id === "duel"
+      ? g.launchModes.filter((m) => m !== "mail")
+      : g.launchModes;
   const baseModes: ("solo" | "local" | "mail" | "live" | "ble")[] =
-    native && g.launchModes.includes("live")
-      ? [...g.launchModes, "ble"]
-      : [...g.launchModes];
+    native && rawModes.includes("live")
+      ? [...rawModes, "ble"]
+      : [...rawModes];
   const orderedModes =
     (prefs.mode === "mail" || prefs.mode === "live" || prefs.mode === "ble") &&
     baseModes.includes(prefs.mode)
@@ -286,6 +313,20 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
     window.scrollTo(0, scrollY);
   };
 
+  const seatSelect = document.getElementById("launchSeats") as HTMLSelectElement | null;
+  const mailLaunchBtn = sheet.querySelector<HTMLButtonElement>('[data-launch-mode="mail"]');
+  const syncCornerstoneMail = () => {
+    if (g.id === "cornerstone" && seatSelect && mailLaunchBtn) {
+      const over2 = Number(seatSelect.value) > 2;
+      mailLaunchBtn.hidden = over2;
+      mailLaunchBtn.disabled = over2;
+    }
+  };
+  if (seatSelect) {
+    seatSelect.onchange = syncCornerstoneMail;
+    syncCornerstoneMail();
+  }
+
   for (const btn of sheet.querySelectorAll<HTMLButtonElement>("[data-launch-mode]")) {
     btn.onclick = () => {
       const m = btn.dataset.launchMode as "solo" | "local" | "mail" | "live" | "ble";
@@ -301,7 +342,7 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
     printBtn.onclick = () => {
       closeAllSheets();
       if (g.id === "car") {
-        location.href = carJamEntry() + "?mode=print";
+        cb.openCarJam({ mode: "bulk" });
       } else {
         openSheet(g.id, g.title);
       }
@@ -379,12 +420,19 @@ export function renderLibraryTab(container: HTMLElement, cb: ShellCallbacks) {
     if (!data) continue;
     const g = gameById(id);
     if (!g) continue;
+    const isSoloSave =
+      g.seats[0] === 1 || data.mode === "solo" || data.vsAi === true;
     saveItems.push({
       id,
       title: g.title,
       artKey: g.artKey,
       palette: g.palette,
-      meta: g.seats[0] === 1 ? "Solo · In progress" : "Pass & play · In progress",
+      meta:
+        g.seats[0] === 1
+          ? "Solo · In progress"
+          : isSoloSave
+            ? "Solo · vs Bot · In progress"
+            : "Pass & play · In progress",
       onResume: () => cb.resumeGame(id, data),
       onDiscard: () => {
         flushPendingDiscard();
@@ -414,7 +462,7 @@ export function renderLibraryTab(container: HTMLElement, cb: ShellCallbacks) {
           ? `Solo · ${savedCar.log.length / 2} moves`
           : "Solo · Solution viewed",
         onResume: () => {
-          location.href = carJamEntry() + "?code=" + encodeURIComponent(savedCar.code);
+          cb.openCarJam({ mode: "single", code: savedCar.code });
         },
         onDiscard: () => {
           flushPendingDiscard();
@@ -730,7 +778,7 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
       <div class="group-list">
         <button type="button" id="youExport" class="group-row"><span>Export backup (.json)</span><span aria-hidden="true">↓</span></button>
         <button type="button" id="youImport" class="group-row"><span>Import backup (.json)</span><span aria-hidden="true">↑</span></button>
-        <a class="group-row" href="${carJamEntry()}"><span>Offline puzzle pack<br><small>Car Jam database</small></span><span class="badge-ready">${native ? "Included" : "Open ›"}</span></a>
+        <a id="youCarJamOffline" class="group-row" href="${carJamEntry()}"><span>Offline puzzle pack<br><small>Car Jam database</small></span><span class="badge-ready">${native ? "Included" : "Open ›"}</span></a>
       </div>
       <input type="file" id="youImportFile" accept="application/json,.json" hidden>
       <p style="margin:8px 4px 0;font-size:12px;color:var(--text-secondary)">Data stays on this device. No account or cloud recovery.</p>
@@ -789,6 +837,14 @@ export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {
   `;
 
   container.replaceChildren(wrap);
+
+  const carJamLink = document.getElementById("youCarJamOffline");
+  if (carJamLink) {
+    carJamLink.onclick = (e) => {
+      e.preventDefault();
+      cb.openCarJam({ mode: "single" });
+    };
+  }
 
   $("youExport").onclick = () => {
     try {

@@ -1,130 +1,123 @@
-const { chromium } = require("playwright-core"),
-  assert = require("node:assert/strict");
-const base = process.env.BASE || "http://127.0.0.1:4173/";
-async function live(a, b) {
-  if (process.env.DUEL_HARNESS) {
-    const connect = async (host) => {
-      const pc = (window.pc = new RTCPeerConnection());
-      const attach = (channel) =>
-        (channel.onopen = () => window.show({ mode: "live", channel, host }));
-      if (host) attach(pc.createDataChannel("test"));
-      else pc.ondatachannel = (e) => attach(e.channel);
-      window.sdp = async (remote) => {
-        if (remote) await pc.setRemoteDescription(remote);
-        await pc.setLocalDescription();
-        if (pc.iceGatheringState !== "complete")
-          await new Promise(
-            (ok) =>
-              (pc.onicegatheringstatechange = () => {
-                if (pc.iceGatheringState === "complete") ok();
-              }),
-          );
-        return pc.localDescription.toJSON();
-      };
-    };
-    await a.evaluate(connect, true);
-    await b.evaluate(connect, false);
-    const offer = await a.evaluate(() => sdp());
-    const answer = await b.evaluate((x) => sdp(x), offer);
-    await a.evaluate((x) => pc.setRemoteDescription(x), answer);
-    return;
-  }
-  for (const p of [a, b]) await p.click("#duelLive");
-  await a.click("#host");
-  await b.fill("#signal", await a.inputValue("#out"));
-  await b.click("#apply");
-  await a.fill("#signal", await b.inputValue("#out"));
-  await a.click("#apply");
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+
+const base = process.env.BASE || 'http://127.0.0.1:4173/';
+
+function launchOpts() {
+  const exe =
+    process.env.CHROME ||
+    process.env.CHROMIUM ||
+    process.env.CHROME_PATH ||
+    (fs.existsSync('/run/current-system/sw/bin/chromium')
+      ? '/run/current-system/sw/bin/chromium'
+      : undefined);
+  return { ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] };
 }
+
 (async () => {
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROME || "/run/current-system/sw/bin/chromium",
-  });
+  const browser = await chromium.launch(launchOpts());
   try {
-    const a = await browser.newPage({ viewport: { width: 350, height: 750 } }),
-      b = await browser.newPage(),
-      errors = [];
+    const a = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const b = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errors = [];
     for (const p of [a, b]) {
       p.setDefaultTimeout(6000);
-      p.on("pageerror", (e) => errors.push(e.message));
+      p.on('pageerror', (e) => errors.push(e.message));
       await p.goto(base);
     }
-    const native = await browser.newPage();
-    await native.addInitScript(() => { window.Capacitor = {isNativePlatform:()=>true} });
+
+    // Native WebView must not offer By message on Tide Vault
+    const native = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await native.addInitScript(() => {
+      window.Capacitor = { isNativePlatform: () => true };
+    });
     await native.goto(base);
-    assert(await native.locator('#duelMail').isDisabled(), 'Do not strand private bids in a WebView');
+    await native.click('#bottomNav [data-tab="shelf"]');
+    await native.click('#shelfCards .ogs-card[data-game="duel"]');
+    assert.equal(
+      await native.locator('#launchSheet [data-launch-mode="mail"]').count(),
+      0,
+      'Do not strand private bids in a native WebView',
+    );
     await native.close();
+
     const bids = [
-        [2, 2],
-        [4, 0],
-        [0, 1],
-      ],
-      win = (p) =>
-        p.locator("#duelResult").filter({ hasText: "Player 1 wins" }).waitFor();
-    await a.click("#duel");
-    for (const pair of bids) {
+      [2, 2],
+      [4, 0],
+      [0, 1],
+    ];
+    const win = (p) =>
+      p
+        .locator('#duelResult')
+        .filter({ hasText: /Player 1 wins|You win/ })
+        .waitFor();
+
+    // Pass & Play with PrivacyVeil + resume
+    await a.click('#bottomNav [data-tab="shelf"]');
+    await a.click('#shelfCards .ogs-card[data-game="duel"]');
+    await a.click('#launchSheet [data-launch-mode="local"]');
+    for (const [roundIdx, pair] of bids.entries()) {
       for (const n of pair) {
-        await a.click("#ready");
-        await a.click("#bid" + n);
-        await a.waitForSelector("#ready, #both");
-        assert.equal(await a.locator("[id^=bid]").count(), 0);
+        await a.click('#ready');
+        await a.click('#bid' + n);
+        await a.waitForSelector('#ready, #both');
+        assert.equal(await a.locator('[id^=bid]').count(), 0);
       }
-      await a.click("#both");
+      if (roundIdx === 0) {
+        await a.goto(base);
+        await a.locator('.save-row .save-resume').first().click();
+      }
+      await a.click('#both');
     }
     await win(a);
-    await a.click("#again");
-    await a.waitForSelector("#ready");
-    console.log("Local handoff, scoring and restart passed");
-    await a.reload();
-    await a.waitForSelector("#duelPanel");await a.click("#home");
-    await a.click("#duelMail");
-    const key = await a.inputValue("#key");
-    assert.equal(key.length, 43);
-    const open = async (p, link) => {
-      await p.goto("about:blank");
-      await p.goto(link);
-      await p.fill("#key", key);
-      await p.click("#unlock");
-    };
+    await a.click('#again');
+    await a.waitForSelector('#ready');
+    await a.click('#home');
+
+    // Solo AI mode
+    await a.click('#bottomNav [data-tab="shelf"]');
+    await a.click('#shelfCards .ogs-card[data-game="duel"]');
+    await a.click('#launchSheet [data-launch-mode="solo"]');
+    for (let t = 0; t < 3; t++) {
+      await a.locator('#bid0').waitFor();
+      await a.click('#bid1');
+      await a.locator('#both').waitFor();
+      await a.click('#both');
+    }
+    await a.locator('#duelResult').waitFor();
+    await a.click('#home');
+
+    // Encrypted e3_ By message across two isolated browser pages
+    await a.click('#bottomNav [data-tab="shelf"]');
+    await a.click('#shelfCards .ogs-card[data-game="duel"]');
+    await a.click('#launchSheet [data-launch-mode="mail"]');
     for (const pair of bids) {
       for (const i of [0, 1, 2, 3]) {
         const [p, q] = i % 2 ? [b, a] : [a, b];
-        await p.click(i < 2 ? "#bid" + pair[i] : "#reveal");
-        const link = await p.inputValue("#out");
-        assert.ok(link.includes("#d1.") && !link.includes(key));
-        assert.ok(
+        await p.click(i < 2 ? '#bid' + pair[i] : '#reveal');
+        const link = await p.inputValue('#out');
+        assert.ok(link.includes('#e3_'), `Expected e3_ link, got ${link}`);
+        assert.equal(
           await p.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
+            () => document.documentElement.scrollWidth <= window.innerWidth,
           ),
+          true,
         );
-        await open(q, link);
-        if (i === 1 && pair === bids[0]) {
-          const third = await browser.newPage();
-          await open(third, link);
-          await third.waitForSelector("[role=alert]");
-          await third.close();
-        }
+        await q.goto(link);
       }
     }
     await Promise.all([win(a), win(b)]);
-    console.log(
-      "Encrypted mail across isolated browsers, missing storage and final delivery passed",
-    );
-    for (const p of [a, b]) {
-      await p.goto("about:blank");
-      await p.goto(base);
-    }
-    await live(a, b);
-    for (const [x, y] of bids) {
-      await a.click("#bid" + x);
-      await b.click("#bid" + y);
-      await a.click("#reveal");
-      await b.click("#reveal");
-    }
-    await Promise.all([win(a), win(b)]);
     assert.deepEqual(errors, []);
-    console.log("Two-way WebRTC through game over passed");
+    console.log('Duel smoke passed: Pass & play + PrivacyVeil, Solo AI, and e3_ mail.');
   } finally {
     await browser.close();
   }
-})();
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

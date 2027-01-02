@@ -20,8 +20,24 @@ import {
   type TabId,
 } from "./shell/views";
 import Games from "./expansion/Games";
-import Duel from "./duel/Duel";
-import Salvo from "./duel/SalvoGame";
+import type { OrbitSaveData } from "./expansion/OrbitLines";
+import type { VeilSaveData } from "./expansion/VeilRun";
+import Duel, { type DuelSaveData } from "./duel/Duel";
+import Salvo, { type SalvoSaveData } from "./duel/SalvoGame";
+import SudokuGame from "./games/sudoku/SudokuGame";
+import type { SudokuSave } from "./games/sudoku/engine";
+import NonogramGame from "./games/nonogram/NonogramGame";
+import type { NonogramSave } from "./games/nonogram/engine";
+import SpiderGame from "./games/spider/SpiderGame";
+import type { SpiderSave } from "./games/spider/engine";
+import NumMatchGame from "./games/nummatch/NumMatchGame";
+import type { NumMatchSave } from "./games/nummatch/engine";
+import FlowGame from "./games/flow/FlowGame";
+import type { FlowSave } from "./games/flow/engine";
+import Connect4Game from "./games/connect4/Connect4Game";
+import type { Connect4Save } from "./games/connect4/engine";
+import ChessGame, { type ChessSave } from "./games/chess/ChessGame";
+import CornerstoneGame, { type CornerstoneSave } from "./games/cornerstone/CornerstoneGame";
 import { Table } from "./App";
 import { RuleTable } from "./RuleTable";
 import { play as match, rules, daily } from "./engine/play";
@@ -34,7 +50,7 @@ import {
   PassphraseRequiredError,
   peekEnvelopeMeta,
 } from "./crypto/envelope";
-import { carJamEntry, initNativeLinks, native } from "./platform";
+import { initNativeLinks } from "./platform";
 import {
   $,
   bumpEpoch,
@@ -102,9 +118,11 @@ function enter(id: string, seed?: number) {
   const openOverflow = () => {
     const override = getGameMenu();
     const activeTitle = override?.title || title;
+    const isPrintable = gameDef ? gameDef.printable : (override?.printable ?? true);
     openOverflowSheet({
       title: activeTitle,
-      printable: override?.printable ?? gameDef?.printable ?? true,
+      printable: isPrintable,
+      extraActions: override?.extraActions,
       onNewGame: override?.onNewGame ?? (() => shellCallbacks.launchGame(id, "local")),
       onPrint: override?.onPrint ?? (() => openSheet(id, activeTitle, seed)),
       onBack: override?.onBack ?? home,
@@ -154,12 +172,13 @@ function panel(id: string, mode: string) {
 }
 
 function duel(
-  mode: "local" | "mail" | "live",
+  mode: "local" | "mail" | "live" | "solo",
   props: {
     host?: boolean;
     channel?: RTCDataChannel;
     transport?: LiveTransport;
     fragment?: string;
+    saved?: DuelSaveData;
     onDone?: () => void;
   } = {},
 ) {
@@ -167,15 +186,26 @@ function duel(
   show("<div class=play><div id=panel></div></div>");
   const r = createRoot($("panel"));
   setRoot(r);
-  r.render(createElement(Duel, { mode, ...props }));
+  const canSave = mode === "local" || mode === "solo";
+  r.render(
+    createElement(Duel, {
+      mode,
+      vsAi: mode === "solo",
+      ...props,
+      onSave: canSave ? (d) => checkpoint("duel", d as unknown as Record<string, unknown>) : undefined,
+      onClearSave: canSave ? () => saves.remove("duel") : undefined,
+      onDone: props.onDone ?? (() => saves.finish("duel")),
+    }),
+  );
 }
 
 function salvo(
-  mode: "local" | "mail" | "live",
+  mode: "local" | "mail" | "live" | "solo",
   props: {
     host?: boolean;
     transport?: LiveTransport;
     fragment?: string;
+    saved?: SalvoSaveData;
     onDone?: () => void;
   } = {},
 ) {
@@ -183,24 +213,225 @@ function salvo(
   show("<div class=play><div id=panel></div></div>");
   const r = createRoot($("panel"));
   setRoot(r);
+  const canSave = mode === "local" || mode === "solo";
   r.render(
     createElement(Salvo, {
       mode,
+      vsAi: mode === "solo",
       host: props.host,
       transport: props.transport,
       fragment: props.fragment,
+      saved: props.saved,
+      onSave: canSave ? (d) => checkpoint("salvo", d as unknown as Record<string, unknown>) : undefined,
+      onClearSave: canSave ? () => saves.remove("salvo") : undefined,
       onDone: props.onDone ?? (() => saves.finish("salvo")),
     }),
   );
 }
 
-function expansion(id: "orbit" | "veil", level = 1) {
+function expansion(
+  id: "orbit" | "veil",
+  level = 1,
+  mode: "local" | "solo" = "local",
+  saved?: OrbitSaveData | VeilSaveData,
+) {
   enter(id);
   show("<div class=play><div id=panel></div></div>");
   const r = createRoot($("panel"));
   setRoot(r);
   r.render(
-    createElement(Games, { id, level, onFinish: () => saves.finish(id) }),
+    createElement(Games, {
+      id,
+      level,
+      mode,
+      vsAi: mode === "solo",
+      saved,
+      onSave: (d) => checkpoint(id, d as unknown as Record<string, unknown>),
+      onClearSave: () => saves.remove(id),
+      onFinish: () => saves.finish(id),
+    }),
+  );
+}
+
+function openCarJam(opts: { mode?: "single" | "bulk"; code?: string } = {}) {
+  enter("car");
+  const token = bumpEpoch();
+  show('<div id="panel" class="carjam-spa-host"></div>');
+  void import("./carjam/App")
+    .then(({ default: CarJamApp }) => {
+      if (token !== epoch) return;
+      const panelEl = document.getElementById("panel");
+      if (!panelEl) return;
+      const r = createRoot(panelEl);
+      setRoot(r);
+      r.render(
+        createElement(CarJamApp, {
+          embedded: true,
+          initialMode: opts.mode,
+          initialCode: opts.code,
+          onRegisterMenu: (cfg) => registerGameMenu(cfg),
+          onBack: home,
+        }),
+      );
+    })
+    .catch(() => {
+      if (token === epoch) {
+        fail("Could not load Car Jam.");
+      }
+    });
+}
+
+function mountSudoku(seed = 1, saved?: SudokuSave) {
+  enter("sudoku", seed);
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  r.render(
+    createElement(SudokuGame, {
+      seed,
+      saved,
+      onSave: (s) => checkpoint("sudoku", s as unknown as Record<string, unknown>),
+      onDone: () => saves.finish("sudoku"),
+    }),
+  );
+}
+
+function mountNonogram(seed = 1, saved?: NonogramSave) {
+  enter("nonogram", seed);
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  r.render(
+    createElement(NonogramGame, {
+      seed,
+      saved,
+      onSave: (s) => checkpoint("nonogram", s as unknown as Record<string, unknown>),
+      onDone: () => saves.finish("nonogram"),
+    }),
+  );
+}
+
+function mountSpider(seed = 1, saved?: SpiderSave) {
+  enter("spider", seed);
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  r.render(
+    createElement(SpiderGame, {
+      seed,
+      saved,
+      onSave: (s) => checkpoint("spider", s as unknown as Record<string, unknown>),
+      onDone: () => saves.finish("spider"),
+    }),
+  );
+}
+
+function mountNumMatch(seed = 1, saved?: NumMatchSave) {
+  enter("nummatch", seed);
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  r.render(
+    createElement(NumMatchGame, {
+      seed,
+      saved,
+      onSave: (s) => checkpoint("nummatch", s as unknown as Record<string, unknown>),
+      onDone: () => saves.finish("nummatch"),
+    }),
+  );
+}
+
+function mountFlow(seed = 1, saved?: FlowSave) {
+  enter("flow", seed);
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  r.render(
+    createElement(FlowGame, {
+      seed,
+      saved,
+      onSave: (s) => {
+        if (Object.keys(s.paths).length > 0) {
+          checkpoint("flow", s as unknown as Record<string, unknown>);
+        } else {
+          saves.remove("flow");
+        }
+      },
+      onDone: () => saves.finish("flow"),
+    }),
+  );
+}
+
+function mountConnect4(
+  mode: "solo" | "local" | "mail",
+  props: { fragment?: string; saved?: Connect4Save } = {},
+) {
+  enter("connect4");
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  r.render(
+    createElement(Connect4Game, {
+      mode,
+      fragment: props.fragment,
+      saved: props.saved,
+      onSave: (s) => {
+        if (s.log) checkpoint("connect4", s as unknown as Record<string, unknown>);
+        else saves.remove("connect4");
+      },
+      onDone: () => saves.finish("connect4"),
+    }),
+  );
+}
+
+function mountChess(
+  mode: "solo" | "local" | "mail",
+  props: { fragment?: string; saved?: ChessSave } = {},
+) {
+  enter("chess");
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  r.render(
+    createElement(ChessGame, {
+      mode,
+      fragment: props.fragment,
+      saved: props.saved,
+      onSave: (s) => {
+        if (s.moves.length > 0) {
+          checkpoint("chess", s as unknown as Record<string, unknown>);
+        } else {
+          saves.remove("chess");
+        }
+      },
+      onDone: () => saves.finish("chess"),
+    }),
+  );
+}
+
+function mountCornerstone(
+  mode: "solo" | "local" | "mail",
+  props: { seats?: number; fragment?: string; saved?: CornerstoneSave } = {},
+) {
+  enter("cornerstone");
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
+  setRoot(r);
+  r.render(
+    createElement(CornerstoneGame, {
+      mode,
+      seats: props.seats,
+      fragment: props.fragment,
+      saved: props.saved,
+      onSave: (s) => {
+        if (s.moves.length > 0) {
+          checkpoint("cornerstone", s as unknown as Record<string, unknown>);
+        } else {
+          saves.remove("cornerstone");
+        }
+      },
+      onDone: () => saves.finish("cornerstone"),
+    }),
   );
 }
 
@@ -210,14 +441,17 @@ function table(
   key: string | null,
   seats = 2,
   hand?: { dice: number[]; held: boolean[]; rolls: number },
+  vsAi = false,
 ) {
   enter(id);
   registerGameMenu({
     onNewGame: () =>
-      key ? table(id, "", pack(random(32)), seats) : table(id, "", null, seats),
+      key
+        ? table(id, "", pack(random(32)), seats)
+        : table(id, "", null, seats, undefined, vsAi),
   });
   const token = bumpEpoch();
-  panel(id, key ? "By message · encrypted" : "Pass & play");
+  panel(id, key ? "By message · encrypted" : vsAi ? "Solo · vs Bot" : "Pass & play");
   const r = createRoot($("panel"));
   setRoot(r);
   if (key) {
@@ -236,10 +470,18 @@ function table(
         log: history,
         hand: history === log ? hand : undefined,
         onHand: !key
-          ? (h) => checkpoint(id, { log: history, seats, hand: h })
+          ? (h) =>
+              checkpoint(id, {
+                log: history,
+                seats,
+                ...(vsAi ? { vsAi: true } : {}),
+                hand: h,
+              })
           : undefined,
         seats,
         local: !key,
+        vsAi,
+        mode: vsAi ? "solo" : "local",
         play,
       }),
     );
@@ -248,9 +490,13 @@ function table(
     if (!key) {
       if (match(id, history, seats).done) {
         saves.finish(id);
-        rematch(() => table(id, "", null, seats));
+        rematch(() => table(id, "", null, seats, undefined, vsAi));
       } else {
-        checkpoint(id, { log: history, seats });
+        checkpoint(id, {
+          log: history,
+          seats,
+          ...(vsAi ? { vsAi: true } : {}),
+        });
       }
       return draw(history, next);
     }
@@ -436,6 +682,9 @@ const liveDeps = {
     if (id === "triplet") return mailV2(undefined, enter);
     if (id === "duel") return duel("mail", { fragment: "" });
     if (id === "salvo") return salvo("mail");
+    if (id === "connect4") return mountConnect4("mail");
+    if (id === "chess") return mountChess("mail");
+    if (id === "cornerstone") return mountCornerstone("mail", { seats: 2 });
     if (seats === 2) return tableV2(id);
     return table(id, "", pack(random(32)), seats);
   },
@@ -447,10 +696,14 @@ const shellCallbacks: ShellCallbacks = {
     activeTab = tab;
     shelf();
   },
+  openCarJam(opts) {
+    clear();
+    openCarJam(opts);
+  },
   launchGame(gameId, mode, seats = 2) {
     clear();
     if (gameId === "car") {
-      location.href = carJamEntry();
+      openCarJam({ mode: "single" });
       return;
     }
     if (gameId === "solo") return solo(1, undefined, enter);
@@ -462,22 +715,46 @@ const shellCallbacks: ShellCallbacks = {
     }
     if (gameId === "triplet") {
       if (mode === "mail") return mailV2(undefined, enter);
-      return localTriplet("", enter);
+      return localTriplet("", enter, { vsAi: mode === "solo" });
     }
     if (gameId === "duel") {
       if (mode === "mail") return duel("mail", { fragment: "" });
-      return duel("local");
+      return duel(mode === "solo" ? "solo" : "local");
     }
     if (gameId === "salvo") {
-      return salvo(mode === "mail" ? "mail" : "local");
+      return salvo(mode === "mail" ? "mail" : mode === "solo" ? "solo" : "local");
     }
-    if (gameId === "orbit" || gameId === "veil") return expansion(gameId);
+    if (gameId === "orbit") return expansion("orbit", 1, "solo");
+    if (gameId === "veil") {
+      return expansion("veil", 1, mode === "solo" ? "solo" : "local");
+    }
+    if (gameId === "sudoku") return mountSudoku(random(1)[0] + 1);
+    if (gameId === "nonogram") return mountNonogram(random(1)[0] + 1);
+    if (gameId === "spider") return mountSpider(random(1)[0] + 1);
+    if (gameId === "nummatch") return mountNumMatch(random(1)[0] + 1);
+    if (gameId === "flow") return mountFlow(random(1)[0] + 1);
+    if (gameId === "connect4") {
+      return mountConnect4(
+        mode === "mail" ? "mail" : mode === "solo" ? "solo" : "local",
+      );
+    }
+    if (gameId === "chess") {
+      return mountChess(
+        mode === "mail" ? "mail" : mode === "solo" ? "solo" : "local",
+      );
+    }
+    if (gameId === "cornerstone") {
+      return mountCornerstone(
+        mode === "mail" ? "mail" : mode === "solo" ? "solo" : "local",
+        { seats: mode === "mail" ? 2 : seats },
+      );
+    }
     if (gameId === "race" || gameId === "dice" || rules[gameId]) {
       if (mode === "mail") {
         if (seats === 2) return tableV2(gameId);
         return table(gameId, "", pack(random(32)), seats);
       }
-      return table(gameId, "", null, seats);
+      return table(gameId, "", null, seats, undefined, mode === "solo");
     }
     return challenge(gameId, random(1)[0] + 1, [], undefined, {
       catalog,
@@ -490,7 +767,48 @@ const shellCallbacks: ShellCallbacks = {
       if (id === "solo") {
         solo(data.level as number, data as { moves: number; lights: string }, enter);
       } else if (id === "triplet") {
-        localTriplet((data.log as string) || "", enter);
+        localTriplet((data.log as string) || "", enter, {
+          vsAi: Boolean(data.vsAi),
+        });
+      } else if (id === "duel") {
+        duel(data.mode === "solo" ? "solo" : "local", {
+          saved: data as unknown as DuelSaveData,
+        });
+      } else if (id === "salvo") {
+        salvo(data.mode === "solo" ? "solo" : "local", {
+          saved: data as unknown as SalvoSaveData,
+        });
+      } else if (id === "orbit") {
+        expansion("orbit", (data.level as number) || 1, "solo", data as unknown as OrbitSaveData);
+      } else if (id === "veil") {
+        expansion(
+          "veil",
+          1,
+          data.mode === "solo" ? "solo" : "local",
+          data as unknown as VeilSaveData,
+        );
+      } else if (id === "sudoku") {
+        mountSudoku((data.seed as number) || 1, data as unknown as SudokuSave);
+      } else if (id === "nonogram") {
+        mountNonogram((data.seed as number) || 1, data as unknown as NonogramSave);
+      } else if (id === "spider") {
+        mountSpider((data.seed as number) || 1, data as unknown as SpiderSave);
+      } else if (id === "nummatch") {
+        mountNumMatch((data.seed as number) || 1, data as unknown as NumMatchSave);
+      } else if (id === "flow") {
+        mountFlow((data.seed as number) || 1, data as unknown as FlowSave);
+      } else if (id === "connect4") {
+        const s = data as unknown as Connect4Save;
+        mountConnect4(s.vsAi ? "solo" : "local", { saved: s });
+      } else if (id === "chess") {
+        const s = data as unknown as ChessSave;
+        mountChess(s.vsAi ? "solo" : "local", { saved: s });
+      } else if (id === "cornerstone") {
+        const s = data as unknown as CornerstoneSave;
+        mountCornerstone(s.vsAi ? "solo" : "local", {
+          seats: s.seats,
+          saved: s,
+        });
       } else if (id === "race" || id === "dice" || rules[id]) {
         table(
           id,
@@ -498,6 +816,7 @@ const shellCallbacks: ShellCallbacks = {
           null,
           (data.seats as number) || 2,
           data.hand as { dice: number[]; held: boolean[]; rolls: number } | undefined,
+          Boolean(data.vsAi),
         );
       } else {
         challenge(
@@ -614,15 +933,27 @@ function route() {
   const f = location.hash.slice(1);
   const id = gameAt(location.pathname);
   if (!f && id) {
-    if (id === "car" && native) {
-      location.replace("/carjam.html" + location.search + location.hash);
-      return;
+    if (id === "car") {
+      const params = new URLSearchParams(location.search);
+      const initialMode =
+        !params.get("code") && params.get("mode") === "print" ? "bulk" : "single";
+      const initialCode = params.get("code") || undefined;
+      return openCarJam({ mode: initialMode, code: initialCode });
     }
     if (id === "solo") return solo(1, undefined, enter);
     if (id === "triplet") return localTriplet("", enter);
     if (id === "duel") return duel("local");
     if (id === "salvo") return salvo("local");
-    if (id === "orbit" || id === "veil") return expansion(id);
+    if (id === "orbit") return expansion("orbit", 1, "solo");
+    if (id === "veil") return expansion("veil", 1, "local");
+    if (id === "sudoku") return mountSudoku(random(1)[0] + 1);
+    if (id === "nonogram") return mountNonogram(random(1)[0] + 1);
+    if (id === "spider") return mountSpider(random(1)[0] + 1);
+    if (id === "nummatch") return mountNumMatch(random(1)[0] + 1);
+    if (id === "flow") return mountFlow(random(1)[0] + 1);
+    if (id === "connect4") return mountConnect4("local");
+    if (id === "chess") return mountChess("local");
+    if (id === "cornerstone") return mountCornerstone("local", { seats: 2 });
     if (id === "race" || id === "dice" || rules[id]) return table(id, "", null);
     if (catalog[id]) {
       return challenge(id, random(1)[0] + 1, [], undefined, {
@@ -678,6 +1009,11 @@ function route() {
       if (meta.game === "salvo") return salvo("mail", { fragment: f });
       if (meta.game === "duel") return duel("mail", { fragment: f });
       if (meta.game === "triplet") return mailV2(f, enter);
+      if (meta.game === "connect4") return mountConnect4("mail", { fragment: f });
+      if (meta.game === "chess") return mountChess("mail", { fragment: f });
+      if (meta.game === "cornerstone") {
+        return mountCornerstone("mail", { seats: 2, fragment: f });
+      }
       if (meta.game === "race" || meta.game === "dice" || rules[meta.game]) {
         return tableV2(meta.game, f);
       }
@@ -689,15 +1025,22 @@ function route() {
     }
   }
   if (f.startsWith("d1.")) duel("mail", { fragment: f });
-  else if (f === "veil") expansion("veil");
-  else if (/^orbit([1-4])?$/.test(f)) expansion("orbit", +(f.slice(5) || 1));
+  else if (f === "veil") expansion("veil", 1, "local");
+  else if (/^orbit([1-4])?$/.test(f)) expansion("orbit", +(f.slice(5) || 1), "solo");
   else if (/^solo[1-6]$/.test(f)) solo(+f.at(-1)!, undefined, enter);
   else if (/^[tg]1\./.test(f)) unlock(f);
   else if (
-    /^(trail|sonar|digits|words|draft)-[1-9]\d{0,2}$/.test(f) &&
+    /^(trail|sonar|digits|words|draft|sudoku|nonogram|spider|nummatch|flow)-[1-9]\d{0,2}$/.test(f) &&
     +f.split("-")[1] <= 256
   ) {
-    challenge(f.split("-")[0], +f.split("-")[1], [], undefined, {
+    const [targetId, seedStr] = f.split("-");
+    const seedNum = +seedStr;
+    if (targetId === "sudoku") return mountSudoku(seedNum);
+    if (targetId === "nonogram") return mountNonogram(seedNum);
+    if (targetId === "spider") return mountSpider(seedNum);
+    if (targetId === "nummatch") return mountNumMatch(seedNum);
+    if (targetId === "flow") return mountFlow(seedNum);
+    challenge(targetId, seedNum, [], undefined, {
       catalog,
       panel,
       enter,

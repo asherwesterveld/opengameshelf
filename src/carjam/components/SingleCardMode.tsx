@@ -15,6 +15,7 @@ const ShareCardModal = lazy(() =>
 );
 
 interface SingleCardModeProps {
+  embedded?: boolean;
   card: PuzzleCard | null;
   shareUrl: string;
   isGenerating: boolean;
@@ -27,6 +28,7 @@ interface SingleCardModeProps {
 }
 
 export const SingleCardMode: React.FC<SingleCardModeProps> = ({
+  embedded = false,
   card,
   shareUrl,
   isGenerating,
@@ -259,8 +261,10 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
     await copyFallback(`${shareText} ${shareUrl}`);
   };
 
+  const RootTag = embedded ? 'div' : 'main';
+
   return (
-    <main className="single-mode no-print">
+    <RootTag className="single-mode no-print">
       <div className="single-container">
         <header className="play-intro">
           <p className="workbench-kicker">Solo logic puzzle · 6 × 6</p>
@@ -501,6 +505,6 @@ export const SingleCardMode: React.FC<SingleCardModeProps> = ({
           />
         </Suspense>
       )}
-    </main>
+    </RootTag>
   );
 };

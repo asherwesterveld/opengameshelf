@@ -22,17 +22,30 @@ import {
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
 import { GameFrame } from "../components/GameFrame";
+import { PrivacyVeil } from "../components/PrivacyVeil";
 import type { GameMenuConfig } from "../shell/gameMenu";
 import { playTap, playWin } from "../shell/sound";
 import { hapticTap } from "../shell/storage";
 import type { LiveTransport } from "../transport/types";
+import { pickSalvoVolley, placeAiFleet } from "./salvoAi";
 import "./duel.css";
 
+export type SalvoSaveData = {
+  mode: "local" | "solo";
+  fleets: [Fleet, Fleet];
+  shotsBy: [number[], number[]];
+  turn: 0 | 1;
+};
+
 type Props = {
-  mode: "local" | "mail" | "live";
+  mode: "local" | "mail" | "live" | "solo";
+  vsAi?: boolean;
   host?: boolean;
   transport?: LiveTransport;
   fragment?: string;
+  saved?: SalvoSaveData;
+  onSave?: (data: SalvoSaveData) => void;
+  onClearSave?: () => void;
   onDone?: () => void;
 };
 
@@ -71,6 +84,27 @@ const emptyPublic = (): PublicSalvo => ({
   resultsFor: [[], []],
   shipsLeft: [3, 3],
 });
+
+function hydrateLocalSalvo(saved: SalvoSaveData): PublicSalvo {
+  const res0 = resolveVolley(saved.fleets[1], [], saved.shotsBy[0]);
+  const res1 = resolveVolley(saved.fleets[0], [], saved.shotsBy[1]);
+  const left0 = survivingShips(saved.fleets[0], saved.shotsBy[1]);
+  const left1 = survivingShips(saved.fleets[1], saved.shotsBy[0]);
+  const done = left0 === 0 || left1 === 0;
+  return {
+    phase: done
+      ? "done"
+      : saved.shotsBy[0].length > 0 || saved.shotsBy[1].length > 0
+        ? "play"
+        : "join",
+    winner: left1 === 0 ? 0 : left0 === 0 ? 1 : null,
+    lastVolley: [],
+    lastResults: [],
+    shotsBy: [[...saved.shotsBy[0]], [...saved.shotsBy[1]]],
+    resultsFor: [res0, res1],
+    shipsLeft: [left0, left1],
+  };
+}
 
 const coords = (c: number) =>
   `${"ABCDEF"[Math.floor(c / SALVO_SIZE)]}${(c % SALVO_SIZE) + 1}`;
@@ -158,20 +192,27 @@ function FleetGrid({
 
 export default function Salvo({
   mode,
+  vsAi,
   host,
   transport,
   fragment,
+  saved,
+  onSave,
+  onClearSave,
   onDone,
 }: Props) {
   const isMail = mode === "mail";
   const isLive = mode === "live";
+  const isSolo = mode === "solo" || Boolean(vsAi) || saved?.mode === "solo";
   const inApp = isMail && detectInAppBrowser();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [gameId, setGameId] = useState("");
   const [seat, setSeat] = useState<0 | 1>(isLive ? (host ? 0 : 1) : 0);
   const [turn, setTurn] = useState(0);
-  const [pub, setPub] = useState<PublicSalvo>(emptyPublic);
+  const [pub, setPub] = useState<PublicSalvo>(() =>
+    !isMail && !isLive && saved ? hydrateLocalSalvo(saved) : emptyPublic(),
+  );
   const [myFleet, setMyFleet] = useState<Fleet>(() => autoPlaceFleet());
   const [aim, setAim] = useState<number[]>([]);
   const [out, setOut] = useState("");
@@ -183,13 +224,16 @@ export default function Salvo({
   const [peerFleetLocked, setPeerFleetLocked] = useState(false);
   const [liveTurn, setLiveTurn] = useState<0 | 1>(0);
 
-  // Local pass & play state
-  const [localFleets, setLocalFleets] = useState<[Fleet, Fleet]>(() => [
-    autoPlaceFleet(),
-    autoPlaceFleet(),
-  ]);
-  const [localReady, setLocalReady] = useState(false);
-  const [localTurn, setLocalTurn] = useState<0 | 1>(0);
+  // Local / solo state
+  const [localFleets, setLocalFleets] = useState<[Fleet, Fleet]>(() =>
+    !isMail && !isLive && saved
+      ? [[...saved.fleets[0]], [...saved.fleets[1]]]
+      : [autoPlaceFleet(), isSolo ? placeAiFleet() : autoPlaceFleet()],
+  );
+  const [localReady, setLocalReady] = useState(() => isSolo);
+  const [localTurn, setLocalTurn] = useState<0 | 1>(() =>
+    !isMail && !isLive && saved ? saved.turn : 0,
+  );
 
   // Backup/restore state for in-app browser recovery
   const [passphrase, setPassphrase] = useState("");
@@ -202,7 +246,11 @@ export default function Salvo({
   );
 
   const onDoneRef = useRef(onDone);
+  const onSaveRef = useRef(onSave);
+  const onClearSaveRef = useRef(onClearSave);
   onDoneRef.current = onDone;
+  onSaveRef.current = onSave;
+  onClearSaveRef.current = onClearSave;
 
   useEffect(() => {
     if (!isMail || !fragment) return;
@@ -244,7 +292,7 @@ export default function Salvo({
     };
   }, [isMail, fragment, onDone, unlockAttempt]);
 
-  const activeSeat = isMail || isLive ? seat : localTurn;
+  const activeSeat = isMail || isLive ? seat : isSolo ? 0 : localTurn;
   const enemySeat: 0 | 1 = activeSeat === 0 ? 1 : 0;
   const activeFleet = isMail || isLive ? myFleet : localFleets[activeSeat];
   const myShots = pub.shotsBy[activeSeat];
@@ -252,6 +300,7 @@ export default function Salvo({
   const enemyShots = pub.shotsBy[enemySeat];
   const myShipsLeft = survivingShips(activeFleet, enemyShots);
   const maxShots = Math.max(1, myShipsLeft);
+  const botAiming = isSolo && !isMail && !isLive && pub.phase !== "done" && localTurn === 1;
 
   const resetMatchState = useCallback(
     (notifyPeer = false) => {
@@ -260,6 +309,7 @@ export default function Salvo({
       setShareNote("");
       setMobileBoard("enemy");
       setPub(emptyPublic());
+      onClearSaveRef.current?.();
       if (isLive) {
         setMyFleet(autoPlaceFleet());
         setLiveFleetLocked(false);
@@ -282,12 +332,15 @@ export default function Salvo({
           }
         }
       } else {
-        setLocalFleets([autoPlaceFleet(), autoPlaceFleet()]);
+        setLocalFleets([
+          autoPlaceFleet(),
+          isSolo ? placeAiFleet() : autoPlaceFleet(),
+        ]);
         setLocalTurn(0);
-        setLocalReady(false);
+        setLocalReady(isSolo);
       }
     },
-    [isLive, isMail, transport, fragment],
+    [isLive, isMail, isSolo, transport, fragment],
   );
 
   useEffect(() => {
@@ -402,6 +455,10 @@ export default function Salvo({
   function shuffleFleet() {
     playTap();
     hapticTap();
+    if (!isMail && !isLive) {
+      setLocalFleets(([_, f1]) => [autoPlaceFleet(), f1]);
+      return;
+    }
     setMyFleet(autoPlaceFleet());
   }
 
@@ -538,32 +595,84 @@ export default function Salvo({
     }
   }
 
+  useEffect(() => {
+    if (!botAiming) return;
+    const timer = window.setTimeout(() => {
+      const botFleet = localFleets[1];
+      const humanFleet = localFleets[0];
+      const botMaxShots = Math.max(1, survivingShips(botFleet, pub.shotsBy[0]));
+      const volley = pickSalvoVolley(pub.shotsBy[1], pub.resultsFor[1], botMaxShots);
+      if (volley.length === 0) return;
+
+      playTap();
+      const results = resolveVolley(humanFleet, pub.shotsBy[1], volley);
+      const nextShotsBy: [number[], number[]] = [
+        [...pub.shotsBy[0]],
+        [...pub.shotsBy[1], ...volley],
+      ];
+      const nextResultsFor: [ShotResult[], ShotResult[]] = [
+        [...pub.resultsFor[0]],
+        [...pub.resultsFor[1], ...results],
+      ];
+      const humanLeft = survivingShips(humanFleet, nextShotsBy[1]);
+      const botWon = humanLeft === 0;
+      const nextShipsLeft: [number, number] = [humanLeft, pub.shipsLeft[1]];
+
+      setPub({
+        phase: botWon ? "done" : "play",
+        winner: botWon ? 1 : null,
+        lastVolley: volley,
+        lastResults: results,
+        shotsBy: nextShotsBy,
+        resultsFor: nextResultsFor,
+        shipsLeft: nextShipsLeft,
+      });
+
+      if (botWon) {
+        playWin();
+        onClearSaveRef.current?.();
+        onDoneRef.current?.();
+      } else {
+        setLocalTurn(0);
+        onSaveRef.current?.({
+          mode: "solo",
+          fleets: localFleets,
+          shotsBy: nextShotsBy,
+          turn: 0,
+        });
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [botAiming, localFleets, pub]);
+
   function fireLocalVolley() {
-    if (aim.length === 0 || aim.length > maxShots) return;
+    if (aim.length === 0 || aim.length > maxShots || botAiming) return;
     playTap();
     hapticTap();
-    const enemyFleet = localFleets[enemySeat];
-    const results = resolveVolley(enemyFleet, pub.shotsBy[localTurn], aim);
+    const targetSeat: 0 | 1 = isSolo ? 1 : enemySeat;
+    const shooterSeat: 0 | 1 = isSolo ? 0 : localTurn;
+    const enemyFleet = localFleets[targetSeat];
+    const results = resolveVolley(enemyFleet, pub.shotsBy[shooterSeat], aim);
     const nextShotsBy: [number[], number[]] = [
       [...pub.shotsBy[0]],
       [...pub.shotsBy[1]],
     ];
-    nextShotsBy[localTurn] = [...nextShotsBy[localTurn], ...aim];
+    nextShotsBy[shooterSeat] = [...nextShotsBy[shooterSeat], ...aim];
     const nextResultsFor: [ShotResult[], ShotResult[]] = [
       [...pub.resultsFor[0]],
       [...pub.resultsFor[1]],
     ];
-    nextResultsFor[localTurn] = [...nextResultsFor[localTurn], ...results];
-    const enemyLeft = survivingShips(enemyFleet, nextShotsBy[localTurn]);
+    nextResultsFor[shooterSeat] = [...nextResultsFor[shooterSeat], ...results];
+    const enemyLeft = survivingShips(enemyFleet, nextShotsBy[shooterSeat]);
     const won = enemyLeft === 0;
     const nextShipsLeft: [number, number] = [...pub.shipsLeft] as [
       number,
       number,
     ];
-    nextShipsLeft[enemySeat] = enemyLeft;
+    nextShipsLeft[targetSeat] = enemyLeft;
     setPub({
       phase: won ? "done" : "play",
-      winner: won ? localTurn : null,
+      winner: won ? shooterSeat : null,
       lastVolley: aim,
       lastResults: results,
       shotsBy: nextShotsBy,
@@ -572,12 +681,19 @@ export default function Salvo({
     });
     setAim([]);
     setMobileBoard("enemy");
-    setLocalReady(false);
+    if (!isSolo) setLocalReady(false);
     if (won) {
       playWin();
+      onClearSaveRef.current?.();
       onDoneRef.current?.();
     } else {
-      setLocalTurn(enemySeat);
+      setLocalTurn(targetSeat);
+      onSaveRef.current?.({
+        mode: isSolo ? "solo" : "local",
+        fleets: localFleets,
+        shotsBy: nextShotsBy,
+        turn: targetSeat,
+      });
     }
   }
 
@@ -606,22 +722,36 @@ export default function Salvo({
     ? `Live · Player ${host ? 1 : 2}`
     : isMail
       ? `By message · P${seat + 1}`
-      : "Pass & play";
+      : isSolo
+        ? "Solo · vs Bot"
+        : "Pass & play";
 
-  const p1Ships = activeSeat === 0 ? myShipsLeft : pub.shipsLeft[0];
-  const p2Ships = activeSeat === 1 ? myShipsLeft : pub.shipsLeft[1];
+  const p1Label = isSolo ? "You" : "P1";
+  const p2Label = isSolo ? "Bot" : "P2";
+  const p1Ships =
+    isMail || isLive
+      ? activeSeat === 0
+        ? myShipsLeft
+        : pub.shipsLeft[0]
+      : survivingShips(localFleets[0], pub.shotsBy[1]);
+  const p2Ships =
+    isMail || isLive
+      ? activeSeat === 1
+        ? myShipsLeft
+        : pub.shipsLeft[1]
+      : survivingShips(localFleets[1], pub.shotsBy[0]);
   const p1Active =
-    pub.phase !== "done" && (isLive ? liveTurn === 0 : activeSeat === 0);
+    pub.phase !== "done" && (isLive ? liveTurn === 0 : localTurn === 0 && activeSeat === 0);
   const p2Active =
-    pub.phase !== "done" && (isLive ? liveTurn === 1 : activeSeat === 1);
+    pub.phase !== "done" && (isLive ? liveTurn === 1 : isSolo ? localTurn === 1 : activeSeat === 1);
 
   const statusNode = (
     <div className="salvo-scoreboard-pill" aria-label="Fleet ship counts">
       <span
         className={`salvo-pill-player${p1Active ? " active" : ""}`}
-        aria-label={`Player 1: ${p1Ships} of 3 ships floating`}
+        aria-label={`${isSolo ? "You" : "Player 1"}: ${p1Ships} of 3 ships floating`}
       >
-        <strong>P1</strong>
+        <strong>{p1Label}</strong>
         <span className="salvo-pill-pips" aria-hidden="true">
           {[0, 1, 2].map((i) => (
             <span key={i} className={i < p1Ships ? "on" : "off"}>
@@ -633,9 +763,9 @@ export default function Salvo({
       <span className="salvo-pill-vs">vs</span>
       <span
         className={`salvo-pill-player${p2Active ? " active" : ""}`}
-        aria-label={`Player 2: ${p2Ships} of 3 ships floating`}
+        aria-label={`${isSolo ? "Bot" : "Player 2"}: ${p2Ships} of 3 ships floating`}
       >
-        <strong>P2</strong>
+        <strong>{p2Label}</strong>
         <span className="salvo-pill-pips" aria-hidden="true">
           {[0, 1, 2].map((i) => (
             <span key={i} className={i < p2Ships ? "on" : "off"}>
@@ -650,7 +780,9 @@ export default function Salvo({
   const isDone = pub.phase === "done";
   const isMailSetup = isMail && !out && !fragment;
   const isLiveSetup = isLive && (!liveFleetLocked || !peerFleetLocked);
-  const isLocalVeil = !isMail && !isLive && !localReady;
+  const isLocalVeil = !isMail && !isLive && !isSolo && !localReady;
+  const canSoloShuffle =
+    isSolo && !isDone && pub.shotsBy[0].length === 0 && pub.shotsBy[1].length === 0;
 
   let actionBar: React.ReactNode;
   if (isDone) {
@@ -734,7 +866,7 @@ export default function Salvo({
   } else {
     actionBar = (
       <>
-        {isMail && turn === 0 && (
+        {((isMail && turn === 0) || canSoloShuffle) && (
           <button type="button" className="alt" onClick={shuffleFleet}>
             Shuffle
           </button>
@@ -743,7 +875,10 @@ export default function Salvo({
           type="button"
           className="cta-primary"
           disabled={
-            busy || aim.length === 0 || (isLive && liveTurn !== activeSeat)
+            busy ||
+            botAiming ||
+            aim.length === 0 ||
+            (isLive && liveTurn !== activeSeat)
           }
           onClick={
             isMail
@@ -753,9 +888,11 @@ export default function Salvo({
                 : fireLocalVolley
           }
         >
-          {isLive && liveTurn !== activeSeat
-            ? "Waiting for opponent…"
-            : `Fire salvo (${aim.length})`}
+          {botAiming
+            ? "Bot aiming…"
+            : isLive && liveTurn !== activeSeat
+              ? "Waiting for opponent…"
+              : `Fire salvo (${aim.length})`}
         </button>
       </>
     );
@@ -812,11 +949,15 @@ export default function Salvo({
       {isDone ? (
         <div className="salvo-result-card">
           <h3 id="salvoResult" role="status">
-            Player {(pub.winner ?? 0) + 1} wins!
+            {isSolo
+              ? (pub.winner ?? 0) === 0
+                ? "You win!"
+                : "Bot wins!"
+              : `Player ${(pub.winner ?? 0) + 1} wins!`}
           </h3>
           <p>
-            Fleet destroyed. Final ships left: P1 {pub.shipsLeft[0]} · P2{" "}
-            {pub.shipsLeft[1]}
+            Fleet destroyed. Final ships left: {p1Label} {pub.shipsLeft[0]} ·{" "}
+            {p2Label} {pub.shipsLeft[1]}
           </p>
         </div>
       ) : isMailSetup ? (
@@ -837,15 +978,12 @@ export default function Salvo({
         </div>
       ) : isLiveSetup ? (
         liveFleetLocked ? (
-          <div className="privacy-veil">
-            <span aria-hidden="true" className="privacy-veil-seal">
-              ◇
-            </span>
-            <p role="status" className="privacy-veil-title">
-              Waiting for opponent’s fleet…
-            </p>
-            <p className="privacy-veil-sub">Your ships are locked locally.</p>
-          </div>
+          <PrivacyVeil
+            playerNumber={activeSeat + 1}
+            title="Waiting for opponent’s fleet…"
+            subtitle="Your ships are locked locally."
+            hideButton
+          />
         ) : (
           <div className="salvo-board-card">
             <div className="salvo-board-head">
@@ -864,28 +1002,19 @@ export default function Salvo({
           </div>
         )
       ) : isLocalVeil ? (
-        <div
-          className="privacy-veil"
-          role="region"
-          aria-label={`Pass device to Player ${localTurn + 1}`}
-        >
-          <span aria-hidden="true" className="privacy-veil-seal">
-            ◇
-          </span>
-          <p role="status" className="privacy-veil-title">
-            Pass phone to Player {localTurn + 1}
-          </p>
-          <p className="privacy-veil-sub">Other player, look away.</p>
-          {pub.lastVolley.length > 0 && (
-            <div className="privacy-veil-detail">
+        <PrivacyVeil
+          playerNumber={localTurn + 1}
+          hideButton
+          detail={
+            pub.lastVolley.length > 0 ? (
               <p>
                 Last salvo: {pub.lastVolley.map(coords).join(", ")} ·{" "}
                 {hitsLastTurn} hit{hitsLastTurn === 1 ? "" : "s"}
                 {sunkLastTurn ? ` · ${sunkLastTurn} sunk!` : ""}
               </p>
-            </div>
-          )}
-        </div>
+            ) : undefined
+          }
+        />
       ) : out ? (
         <div className="duel-share-box">
           <label htmlFor="out">Send this v2 turn link to your friend</label>
@@ -960,7 +1089,7 @@ export default function Salvo({
                   results={myResults}
                   selected={aim}
                   onToggle={toggleTarget}
-                  disabled={isLive && liveTurn !== activeSeat}
+                  disabled={botAiming || (isLive && liveTurn !== activeSeat)}
                   label="Enemy waters target grid"
                 />
               </div>

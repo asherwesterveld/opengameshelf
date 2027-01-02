@@ -12,6 +12,7 @@ import { mountGameShell } from "../shell/gameDom";
 import { registerGameMenu } from "../shell/gameMenu";
 import { playTap, playWin } from "../shell/sound";
 import { hapticTap } from "../shell/storage";
+import { pickTripletMove } from "./ai";
 import {
   $,
   bumpEpoch,
@@ -174,33 +175,60 @@ function makeTripletShareButton(getText: () => string) {
 export function localTriplet(
   start: string,
   enter: (id: string) => void,
+  opts?: { vsAi?: boolean },
 ) {
   if (replay(start).result) throw Error();
+  const vsAi = Boolean(opts?.vsAi);
+  const token = bumpEpoch();
   const restart = () => {
     saves.remove("triplet");
-    localTriplet("", enter);
+    localTriplet("", enter, opts);
   };
-  triplet("Pass & play", enter);
+  triplet(vsAi ? "Solo · vs Bot" : "Pass & play", enter);
+  const turnBar = document.getElementById("tripletTurn");
+  if (turnBar && vsAi) {
+    turnBar.innerHTML = `<span data-p="0">◆ You</span><span data-p="1">○ Bot</span>`;
+  }
   registerGameMenu({ onNewGame: restart });
   const newBtn = makeTripletNewButton("New game", restart);
   setTripletBar([newBtn]);
 
   const next = (log: string) => {
-    board(log, true, next);
+    if (token !== epoch) return;
     const res = replay(log).result;
+    const isBotTurn = vsAi && !res && log.length % 2 === 1;
+    board(log, !isBotTurn, next);
     if (res) {
       playWin();
       saves.finish("triplet");
       const shareBtn = makeTripletShareButton(() => `Triplet · ${res}`);
       setTripletBar([shareBtn]);
-      rematch(() => localTriplet("", enter));
+      rematch(() => localTriplet("", enter, opts));
     } else {
-      if (log) checkpoint("triplet", { log });
-      $("status").textContent =
-        `P${1 + (log.length % 2)} to move · ${log.length % 2 ? "○" : "◆"}`;
+      if (log) {
+        if (vsAi) saves.save("triplet", { log, vsAi: true });
+        else checkpoint("triplet", { log });
+      }
+      if (isBotTurn) {
+        $("status").textContent = "Bot thinking… · ○";
+        window.setTimeout(() => {
+          if (token !== epoch) return;
+          const move = pickTripletMove(log);
+          playTap();
+          next(log + move.toString(16));
+        }, 280);
+      } else {
+        $("status").textContent = vsAi
+          ? "Your turn · ◆"
+          : `P${1 + (log.length % 2)} to move · ${log.length % 2 ? "○" : "◆"}`;
+      }
     }
   };
   next(start);
+}
+
+export function soloTriplet(start: string, enter: (id: string) => void) {
+  localTriplet(start, enter, { vsAi: true });
 }
 
 export function mail(

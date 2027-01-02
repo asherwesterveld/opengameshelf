@@ -24,3 +24,35 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npm run build
+
+  browser-smoke:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npm install --no-save --no-audit --no-fund playwright-core
+      - run: npx playwright-core install chromium --with-deps
+      - name: Run browser smoke suite
+        run: |
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          PREVIEW_PID=$!
+          trap 'kill $PREVIEW_PID 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 0.5
+          done
+          BASE=http://127.0.0.1:4173/ node carjam-smoke.cjs
+          BASE=http://127.0.0.1:4173/ node expansion-smoke.cjs
+          node offline-smoke.cjs
+          BASE=http://127.0.0.1:4173/ node library-smoke.cjs
+          BASE=http://127.0.0.1:4173/ node play-smoke.cjs
+          BASE=http://127.0.0.1:4173/ node duel-smoke.cjs
+          BASE=http://127.0.0.1:4173/ node tables-smoke.cjs
+          BASE=http://127.0.0.1:4173/ node resume-smoke.cjs
+          BASE=http://127.0.0.1:4173/ node pages-smoke.cjs

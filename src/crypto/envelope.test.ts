@@ -127,7 +127,16 @@ describe("v2 encrypted envelope", () => {
 
   it("peeks envelope metadata without mutating storage", async () => {
     vi.stubGlobal("localStorage", storeA);
-    for (const game of ["triplet", "duel", "race", "pebbles", "salvo"]) {
+    for (const game of [
+      "triplet",
+      "duel",
+      "race",
+      "pebbles",
+      "salvo",
+      "connect4",
+      "chess",
+      "cornerstone",
+    ]) {
       const created = await createMatch(game, { log: "" }, {});
       const meta = peekEnvelopeMeta(created.fragment);
       expect(meta.game).toBe(game);
@@ -137,6 +146,39 @@ describe("v2 encrypted envelope", () => {
     expect(() => peekEnvelopeMeta("t1.invalid")).toThrow();
     expect(() => peekEnvelopeMeta("e2.not-valid")).toThrow();
     expect(() => peekEnvelopeMeta("e3_not-valid")).toThrow();
+  });
+
+  it("completes e3_ round-trips for connect4, chess, and cornerstone (2P)", async () => {
+    const cases: Array<{ game: string; pub0: unknown; pub1: unknown }> = [
+      { game: "connect4", pub0: { log: "3" }, pub1: { log: "34" } },
+      { game: "chess", pub0: { moves: ["e2e4"] }, pub1: { moves: ["e2e4", "e7e5"] } },
+      {
+        game: "cornerstone",
+        pub0: { seats: 2, moves: ["p01:o0:r0:c0"] },
+        pub1: { seats: 2, moves: ["p01:o0:r0:c0", "p01:o0:r19:c19"] },
+      },
+    ];
+    for (const c of cases) {
+      vi.stubGlobal("localStorage", storeA);
+      const created = await createMatch(c.game, c.pub0, {});
+      expect(created.fragment.startsWith("e3_")).toBe(true);
+      expect(peekEnvelopeMeta(created.fragment).game).toBe(c.game);
+
+      vi.stubGlobal("localStorage", storeB);
+      const opened0 = await openEnvelope(created.fragment);
+      expect(opened0.isJoin).toBe(true);
+      expect(opened0.game).toBe(c.game);
+      expect(opened0.publicState).toEqual(c.pub0);
+
+      const reply = await advanceEnvelope(opened0.gameId, c.pub1, {});
+      expect(reply.fragment.startsWith("e3_")).toBe(true);
+
+      vi.stubGlobal("localStorage", storeA);
+      const opened1 = await openEnvelope(reply.fragment);
+      expect(opened1.game).toBe(c.game);
+      expect(opened1.turn).toBe(1);
+      expect(opened1.publicState).toEqual(c.pub1);
+    }
   });
 
   it("keeps compact e3_ High Five links well under 480 characters", async () => {

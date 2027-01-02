@@ -20,6 +20,10 @@
     display: none !important;
   }
 
+  body:has(.app-root.embedded .print-root) > :is(.app-header, .game-top-strip, #gameTopStrip, #bottomNav, footer) {
+    display: none !important;
+  }
+
   .app-shell {
     display: block !important;
   }

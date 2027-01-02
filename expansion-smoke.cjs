@@ -1,4 +1,5 @@
 // BASE=http://127.0.0.1:4173 NODE_PATH=... node expansion-smoke.cjs
+const fs = require('node:fs');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 
@@ -8,7 +9,14 @@ const root = base.split('#')[0];
 const answers = [[0, 0, 1, 2, 3], [0, 1, 1, 2, 3], [0, 0, 1, 2, 2, 3], [0, 1, 1, 2, 3, 2]];
 
 async function run() {
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/run/current-system/sw/bin/chromium', args: ['--no-sandbox'] });
+  const exe =
+    process.env.CHROMIUM ||
+    process.env.CHROME ||
+    process.env.CHROME_PATH ||
+    (fs.existsSync('/run/current-system/sw/bin/chromium')
+      ? '/run/current-system/sw/bin/chromium'
+      : undefined);
+  const browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   try {
     const page = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
     page.setDefaultTimeout(5000);

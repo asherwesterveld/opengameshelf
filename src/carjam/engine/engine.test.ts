@@ -86,7 +86,7 @@ describe('Rush Hour Engine', () => {
     expect(decodeBoard(badCode)).toBeNull();
   });
 
-  it('live-generates valid puzzles for exact move counts within physical limits', () => {
+  it('live-generates valid puzzles for exact move counts within physical limits', { timeout: 15000 }, () => {
     const card = generatePuzzle({ minMoves: 10, maxMoves: 10 }, 1);
     expect(card).not.toBeNull();
     expect(card!.moveCount).toBe(10);

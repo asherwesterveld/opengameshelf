@@ -32,11 +32,11 @@ export type GameRegistryEntry = {
   launchModes: readonly LaunchMode[];
 };
 
-// Balanced 8-palette assignment (2 games per palette):
-// Olive: Green Light, Pebble Banks | Teal: Echo Fleet, Tide Vault
-// Rust: Triplet, Mine Trail        | Gold: High Five, Snakes & Ladders
-// Plum: Twelve, Edge Market        | Slate: Dial Lock, Salvo Fleet
-// Crimson: Car Jam, Word Compass   | Lavender: Orbit Lines, Veil Run
+// Balanced 8-palette assignment (3 games per palette, 24 total):
+// Olive: Green Light, Pebble Banks, Cornerstone | Teal: Echo Fleet, Tide Vault, Nonogram
+// Rust: Triplet, Mine Trail, Pipe Connect        | Gold: High Five, Snakes & Ladders, Chess
+// Plum: Twelve, Edge Market, Spider Solitaire    | Slate: Dial Lock, Salvo Fleet, Sudoku
+// Crimson: Car Jam, Word Compass, Four in a Row  | Lavender: Orbit Lines, Veil Run, Number Match
 export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
   {
     id: "dice",
@@ -55,7 +55,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     printable: true,
     resumable: true,
     aliases: "yahtzee dice scorecard",
-    launchModes: ["local", "mail", "live"],
+    launchModes: ["solo", "local", "mail", "live"],
   },
   {
     id: "car",
@@ -131,7 +131,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     printable: true,
     resumable: true,
     aliases: "tic tac toe three",
-    launchModes: ["local", "mail", "live"],
+    launchModes: ["solo", "local", "mail", "live"],
   },
   {
     id: "race",
@@ -150,7 +150,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     printable: true,
     resumable: true,
     aliases: "chutes race board",
-    launchModes: ["local", "mail", "live"],
+    launchModes: ["solo", "local", "mail", "live"],
   },
   {
     id: "duel",
@@ -167,9 +167,9 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     rulesText:
       "Six pearls each. Secretly bid 0–4 per tide. Both pay; high bid takes the stars (2, 3, 2). Ties carry forward except on the final tide.",
     printable: true,
-    resumable: false,
+    resumable: true,
     aliases: "pearls bid auction",
-    launchModes: ["local", "mail", "live"],
+    launchModes: ["solo", "local", "mail", "live"],
   },
   {
     id: "salvo",
@@ -185,10 +185,10 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     desc: "Hide your 6×6 fleet and trade encrypted salvos by message or pass & play.",
     rulesText:
       "Hide 3 ships (sizes 3, 2, 2) on your 6×6 grid. Each turn fire 1 shot per surviving ship until an entire fleet is sunk.",
-    printable: false,
-    resumable: false,
+    printable: true,
+    resumable: true,
     aliases: "naval battleship salvo",
-    launchModes: ["local", "mail", "live"],
+    launchModes: ["solo", "local", "mail", "live"],
   },
   {
     id: "pebbles",
@@ -207,7 +207,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     printable: true,
     resumable: true,
     aliases: "nim mancala stones",
-    launchModes: ["local", "mail", "live"],
+    launchModes: ["solo", "local", "mail", "live"],
   },
   {
     id: "edges",
@@ -226,7 +226,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     printable: true,
     resumable: true,
     aliases: "cards trade draft",
-    launchModes: ["local", "mail", "live"],
+    launchModes: ["solo", "local", "mail", "live"],
   },
   {
     id: "solo",
@@ -319,7 +319,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     rulesText:
       "Pick one light per column. Links can stay in the same row or move one row up or down. Match all row totals and the moon total.",
     printable: true,
-    resumable: false,
+    resumable: true,
     aliases: "stars space",
     launchModes: ["solo"],
   },
@@ -338,9 +338,161 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     rulesText:
       "Play six legs, swapping Runner and Watcher. The Runner secretly crosses four gates and lights one signal gate; the Watcher traps two unlit gates. Escaping scores 2, a hit scores 1.",
     printable: true,
-    resumable: false,
+    resumable: true,
     aliases: "traps hidden route",
-    launchModes: ["local"],
+    launchModes: ["solo", "local"],
+  },
+  {
+    id: "sudoku",
+    slug: "sudoku",
+    artKey: "sudoku",
+    action: "sudoku",
+    title: "Sudoku",
+    category: "Puzzle",
+    playersLabel: "Solo",
+    seats: [1],
+    hasSeats: false,
+    palette: "slate",
+    desc: "Fill every row, column, and 3×3 box with 1–9. Three difficulty levels and pencil notes.",
+    rulesText:
+      "Fill every row, column, and 3×3 box with the digits 1 through 9 without repeats. Toggle Notes to jot candidate digits inside open cells.",
+    printable: true,
+    resumable: true,
+    aliases: "numbers grid 9x9 logic",
+    launchModes: ["solo"],
+  },
+  {
+    id: "cornerstone",
+    slug: "cornerstone",
+    artKey: "cornerstone",
+    action: "cornerstone",
+    title: "Cornerstone",
+    category: "Strategy",
+    playersLabel: "2–4P",
+    seats: [2, 3, 4],
+    hasSeats: true,
+    palette: "olive",
+    desc: "Place 21 polyominoes on a 20×20 board touching only your own corners diagonally.",
+    rulesText:
+      "Each player has 21 polyomino pieces (89 squares). Your first piece must cover your starting corner. Each later piece must touch one of your own corners diagonally without touching your own color along an edge.",
+    printable: false,
+    resumable: true,
+    aliases: "blokus polyomino territory tiles",
+    launchModes: ["solo", "local", "mail", "live"],
+  },
+  {
+    id: "connect4",
+    slug: "four-in-a-row",
+    artKey: "four-in-a-row",
+    action: "connect4",
+    title: "Four in a Row",
+    category: "Strategy",
+    playersLabel: "2P",
+    seats: [2],
+    hasSeats: false,
+    palette: "crimson",
+    desc: "Drop discs into seven columns and link four in a line before your opponent.",
+    rulesText:
+      "Drop discs into any of the seven columns. Connect four of your discs horizontally, vertically, or diagonally to win.",
+    printable: false,
+    resumable: true,
+    aliases: "connect four discs gravity line",
+    launchModes: ["solo", "local", "mail", "live"],
+  },
+  {
+    id: "chess",
+    slug: "chess",
+    artKey: "chess",
+    action: "chess",
+    title: "Chess",
+    category: "Strategy",
+    playersLabel: "2P",
+    seats: [2],
+    hasSeats: false,
+    palette: "gold",
+    desc: "Full classic chess with castling, en passant, promotion, and solo AI.",
+    rulesText:
+      "Standard FIDE Chess. Tap a piece to see legal moves, then tap a destination square. Castling, en passant, pawn promotion, 50-move rule, threefold repetition, and insufficient material draws are enforced.",
+    printable: false,
+    resumable: true,
+    aliases: "king queen checkmate board",
+    launchModes: ["solo", "local", "mail", "live"],
+  },
+  {
+    id: "nonogram",
+    slug: "nonogram",
+    artKey: "nonogram",
+    action: "nonogram",
+    title: "Nonogram",
+    category: "Puzzle",
+    playersLabel: "Solo",
+    seats: [1],
+    hasSeats: false,
+    palette: "teal",
+    desc: "Shade cells by row and column run-length clues across 5×5, 8×8, and 10×10 grids.",
+    rulesText:
+      "Fill squares (■) so each row and column matches its run-length clues in order, separated by at least one blank square. Use Mark (×) to rule out empty cells.",
+    printable: true,
+    resumable: true,
+    aliases: "picross griddlers clues logic",
+    launchModes: ["solo"],
+  },
+  {
+    id: "spider",
+    slug: "spider-solitaire",
+    artKey: "spider",
+    action: "spider",
+    title: "Spider Solitaire",
+    category: "Cards",
+    playersLabel: "Solo",
+    seats: [1],
+    hasSeats: false,
+    palette: "plum",
+    desc: "Build eight descending King-to-Ace same-suit runs across ten tableau columns.",
+    rulesText:
+      "Build descending same-suit runs from King down to Ace across 10 columns. Complete K–A same-suit runs are cleared automatically. Fill every empty column before dealing from the stock.",
+    printable: false,
+    resumable: true,
+    aliases: "cards patience solitaire tableau",
+    launchModes: ["solo"],
+  },
+  {
+    id: "nummatch",
+    slug: "number-match",
+    artKey: "nummatch",
+    action: "nummatch",
+    title: "Number Match",
+    category: "Puzzle",
+    playersLabel: "Solo",
+    seats: [1],
+    hasSeats: false,
+    palette: "lavender",
+    desc: "Pair equal digits or pairs summing to 10 across rows, columns, and diagonals.",
+    rulesText:
+      "Cross out pairs of equal digits or digits summing to 10 with no active digits between them along a row, column, diagonal, or row wrap. Empty rows collapse automatically.",
+    printable: true,
+    resumable: true,
+    aliases: "ten pair digits sum math",
+    launchModes: ["solo"],
+  },
+  {
+    id: "flow",
+    slug: "pipe-connect",
+    artKey: "flow",
+    action: "flow",
+    title: "Pipe Connect",
+    category: "Puzzle",
+    playersLabel: "Solo",
+    seats: [1],
+    hasSeats: false,
+    palette: "rust",
+    desc: "Link matching lettered nodes with non-crossing pipes covering every square.",
+    rulesText:
+      "Connect each matching pair of lettered nodes (A, B, C...) with a continuous pipe without crossing another pipe. Fill 100% of the board squares to win.",
+    printable: true,
+    resumable: true,
+    aliases: "flow numberlink pipes path",
+    launchModes: ["solo"],
   },
 ];
 

@@ -11,18 +11,30 @@ import {
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
 import { GameFrame } from "../components/GameFrame";
+import { PrivacyVeil } from "../components/PrivacyVeil";
 import type { GameMenuConfig } from "../shell/gameMenu";
 import { playTap, playWin } from "../shell/sound";
 import { hapticTap } from "../shell/storage";
 import type { LiveTransport } from "../transport/types";
+import { pickDuelBid } from "./duelAi";
 import "./duel.css";
 
+export type DuelSaveData = {
+  mode: "local" | "solo";
+  log: Log;
+  secrets: string[];
+};
+
 type Props = {
-  mode: "local" | "mail" | "live";
+  mode: "local" | "mail" | "live" | "solo";
+  vsAi?: boolean;
   host?: boolean;
   channel?: RTCDataChannel;
   transport?: LiveTransport;
   fragment?: string;
+  saved?: DuelSaveData;
+  onSave?: (data: DuelSaveData) => void;
+  onClearSave?: () => void;
   onDone?: () => void;
 };
 type State = Awaited<ReturnType<typeof replay>>;
@@ -58,8 +70,20 @@ function pruneReceipts(currentKey: string) {
   }
 }
 
-export default function Duel({ mode, host, channel, transport, fragment, onDone }: Props) {
-  const local = mode === "local",
+export default function Duel({
+  mode,
+  vsAi,
+  host,
+  channel,
+  transport,
+  fragment,
+  saved,
+  onSave,
+  onClearSave,
+  onDone,
+}: Props) {
+  const isSolo = mode === "solo" || Boolean(vsAi) || saved?.mode === "solo",
+    local = mode === "local" && !isSolo,
     mail = mode === "mail",
     live = mode === "live",
     legacyMail = mail && Boolean(fragment?.startsWith("d1.")),
@@ -76,23 +100,37 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
   const [key, setKey] = useState(() => (legacyMail && !fragment ? random(32) : "")),
     [out, setOut] = useState(""),
     [shareStatus, setShareStatus] = useState("");
-  const secrets = useRef<string[]>([]),
+  const secrets = useRef<string[]>(saved?.secrets ? [...saved.secrets] : []),
     active = useRef(false),
     current = useRef<State | undefined>(undefined),
-    onDoneRef = useRef(onDone);
+    onDoneRef = useRef(onDone),
+    onSaveRef = useRef(onSave),
+    onClearSaveRef = useRef(onClearSave);
 
   onDoneRef.current = onDone;
+  onSaveRef.current = onSave;
+  onClearSaveRef.current = onClearSave;
 
-  const update = useCallback((next: State) => {
-    const wasDone = Boolean(current.current?.done);
-    current.current = next;
-    setState(next);
-    setReady(false);
-    if (next.done) {
-      if (!wasDone) playWin();
-      onDoneRef.current?.();
-    }
-  }, []);
+  const update = useCallback(
+    (next: State) => {
+      const wasDone = Boolean(current.current?.done);
+      current.current = next;
+      setState(next);
+      setReady(false);
+      if (next.done) {
+        if (local || isSolo) onClearSaveRef.current?.();
+        if (!wasDone) playWin();
+        onDoneRef.current?.();
+      } else if ((local || isSolo) && next.log.m.length > 0) {
+        onSaveRef.current?.({
+          mode: isSolo ? "solo" : "local",
+          log: next.log,
+          secrets: [...secrets.current],
+        });
+      }
+    },
+    [local, isSolo],
+  );
 
   const resetLiveState = useCallback(() => {
     secrets.current = [];
@@ -143,9 +181,36 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
           if (!cancelled) setBusy(false);
         });
     } else if (!fragment && (!live || host)) {
-      replay(fresh()).then((s) => {
-        if (!cancelled) update(s);
-      });
+      const initialLog = saved?.log ?? fresh();
+      replay(initialLog)
+        .then((s) => {
+          if (!cancelled) {
+            setError("");
+            update(s);
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          secrets.current = [];
+          onClearSaveRef.current?.();
+          if (saved?.log) {
+            replay(fresh())
+              .then((s) => {
+                if (!cancelled) update(s);
+              })
+              .catch(() => {
+                if (!cancelled) {
+                  setError("Could not initialize Tide Vault. Start a new game.");
+                }
+              })
+              .finally(() => {
+                if (!cancelled) setBusy(false);
+              });
+          } else {
+            setError("Could not initialize Tide Vault. Start a new game.");
+            setBusy(false);
+          }
+        });
     }
     let unsubTransport: (() => void) | undefined;
     if (live && transport) {
@@ -251,7 +316,9 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
       } else
         next = {
           id: log.id,
-          m: log.m.concat(local ? secrets.current : [secrets.current[player]]),
+          m: log.m.concat(
+            local || isSolo ? secrets.current : [secrets.current[player]],
+          ),
         };
       const checked = await replay(next);
       if (v2Mail) {
@@ -313,6 +380,34 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
     }
   }
 
+  useEffect(() => {
+    if (!isSolo || !state || state.done || state.phase >= 2 || state.player !== 1) {
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const bid = pickDuelBid(state);
+          const locked = await seal(state.log, bid);
+          if (cancelled || !active.current) return;
+          secrets.current[1] = locked.secret;
+          const checked = await replay(locked.next);
+          if (cancelled || !active.current) return;
+          update(checked);
+        } catch {
+          if (!cancelled) {
+            setError("Bot could not lock its bid. Start a new game.");
+          }
+        }
+      })();
+    }, 280);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isSolo, state, update]);
+
   const handleNewGame = useCallback(async () => {
     playTap();
     hapticTap();
@@ -331,6 +426,7 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
       return;
     }
     secrets.current = [];
+    onClearSaveRef.current?.();
     setOut("");
     setShareStatus("");
     setError("");
@@ -364,13 +460,17 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
   );
 
   const waiting = live && state?.player !== (host ? 0 : 1);
-  const modeLabel = local
-    ? "Pass & play"
-    : live
-      ? `Live · P${host ? 1 : 2}`
-      : v2Mail
-        ? "By message · v2"
-        : "By message";
+  const botThinking = isSolo && Boolean(state && !state.done && state.phase < 2 && state.player === 1);
+  const pLabel = (i: number) => (isSolo ? (i === 0 ? "You" : "Bot") : `P${i + 1}`);
+  const modeLabel = isSolo
+    ? "Solo · vs Bot"
+    : local
+      ? "Pass & play"
+      : live
+        ? `Live · P${host ? 1 : 2}`
+        : v2Mail
+          ? "By message · v2"
+          : "By message";
 
   const handleShare = async () => {
     if (!out || !state) return;
@@ -399,9 +499,9 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
             {i > 0 && <span className="duel-pill-vs">vs</span>}
             <span
               className={`duel-pill-player${isActive ? " active" : ""}`}
-              aria-label={`Player ${i + 1}: ${score} stars, ${coins} of ${TOTAL_PEARLS} pearls`}
+              aria-label={`${isSolo ? (i === 0 ? "You" : "Bot") : `Player ${i + 1}`}: ${score} stars, ${coins} of ${TOTAL_PEARLS} pearls`}
             >
-              <strong>P{i + 1}</strong>
+              <strong>{pLabel(i)}</strong>
               <span>{score}★</span>
               <span className="duel-pill-pearls" aria-hidden="true">
                 {coins}●
@@ -425,7 +525,7 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
         const label = round
           ? round.a === round.b
             ? `Tie (${round.a}/${round.b})`
-            : `P${round.a > round.b ? 1 : 2} +${round.pot}★`
+            : `${pLabel(round.a > round.b ? 0 : 1)} +${round.pot}★`
           : isCurrent
             ? `Pot ${state.pot}★`
             : `${base}★`;
@@ -509,10 +609,16 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
         Waiting for Player {state.player + 1}…
       </button>
     );
+  } else if (botThinking) {
+    actionBar = (
+      <button type="button" className="cta-primary" disabled>
+        Bot is locking a bid…
+      </button>
+    );
   } else if (state && state.phase >= 2) {
     actionBar = (
       <button
-        id={local ? "both" : "reveal"}
+        id={local || isSolo ? "both" : "reveal"}
         type="button"
         className="cta-primary"
         disabled={busy}
@@ -522,9 +628,11 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
           void act();
         }}
       >
-        {local
-          ? "Both ready · open bids"
-          : `Reveal locked bid (P${state.player + 1})`}
+        {isSolo
+          ? "Open bids"
+          : local
+            ? "Both ready · open bids"
+            : `Reveal locked bid (P${state.player + 1})`}
       </button>
     );
   } else if (state && local && !ready) {
@@ -667,15 +775,19 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
               <h3 id="duelResult" role="status">
                 {state.scores[0] === state.scores[1]
                   ? "Draw"
-                  : `Player ${state.scores[0] > state.scores[1] ? 1 : 2} wins!`}
+                  : isSolo
+                    ? state.scores[0] > state.scores[1]
+                      ? "You win!"
+                      : "Bot wins!"
+                    : `Player ${state.scores[0] > state.scores[1] ? 1 : 2} wins!`}
               </h3>
               <div className="duel-result-summary">
                 <span>
-                  P1: <strong>{state.scores[0]} ★</strong>
+                  {pLabel(0)}: <strong>{state.scores[0]} ★</strong>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  P2: <strong>{state.scores[1]} ★</strong>
+                  {pLabel(1)}: <strong>{state.scores[1]} ★</strong>
                 </span>
               </div>
               <div className="duel-result-tides">
@@ -688,7 +800,7 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
                     <span>
                       {r.a === r.b
                         ? "Tie"
-                        : `P${r.a > r.b ? 1 : 2} +${r.pot}★`}
+                        : `${pLabel(r.a > r.b ? 0 : 1)} +${r.pot}★`}
                     </span>
                   </div>
                 ))}
@@ -710,6 +822,18 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
                   {state.phase < 2 ? "lock a bid" : "reveal"}…
                 </p>
               </div>
+            ) : botThinking ? (
+              <div className="duel-stage-card">
+                <span className="duel-stage-seal" aria-hidden="true">
+                  ◆
+                </span>
+                <h3 className="duel-stage-title">
+                  Tide {state.rounds.length + 1} of 3
+                </h3>
+                <p className="duel-stage-sub" role="status">
+                  Bot is locking its secret bid…
+                </p>
+              </div>
             ) : state.phase >= 2 ? (
               <div className="duel-stage-card">
                 <span className="duel-stage-seal" aria-hidden="true">
@@ -719,29 +843,17 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
                   Tide {state.rounds.length + 1} · {state.pot} ★ at stake
                 </h3>
                 <div className="duel-locked-pair">
-                  <span className="duel-locked-badge">◆ P1 sealed</span>
-                  <span className="duel-locked-badge">◆ P2 sealed</span>
+                  <span className="duel-locked-badge">◆ {pLabel(0)} sealed</span>
+                  <span className="duel-locked-badge">◆ {pLabel(1)} sealed</span>
                 </div>
                 <p className="duel-stage-sub">
-                  {local
+                  {local || isSolo
                     ? "Both bids are locked. Open them together to award the stars."
                     : `Player ${state.player + 1}, tap below to reveal your locked bid.`}
                 </p>
               </div>
             ) : local && !ready ? (
-              <div
-                className="privacy-veil"
-                role="region"
-                aria-label={`Pass device to Player ${state.player + 1}`}
-              >
-                <span aria-hidden="true" className="privacy-veil-seal">
-                  ◇
-                </span>
-                <p role="status" className="privacy-veil-title">
-                  Pass phone to Player {state.player + 1}
-                </p>
-                <p className="privacy-veil-sub">Other player, look away.</p>
-              </div>
+              <PrivacyVeil playerNumber={state.player + 1} hideButton />
             ) : (
               <div className="duel-bid-panel">
                 <div className="duel-bid-head">
@@ -750,7 +862,7 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
                       Tide {state.rounds.length + 1} of 3
                     </div>
                     <h3 className="duel-bid-title">
-                      Player {state.player + 1} · Lock bid
+                      {isSolo ? "Your turn" : `Player ${state.player + 1}`} · Lock bid
                     </h3>
                   </div>
                   <span className="duel-pot-pill">{state.pot} ★</span>

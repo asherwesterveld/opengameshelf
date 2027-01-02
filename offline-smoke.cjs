@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const { chromium } = require('playwright-core');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
@@ -101,12 +102,15 @@ async function range(page, range = 'bytes=0-15') {
 }
 
 async function main() {
+  const exe =
+    process.env.CHROME ||
+    process.env.CHROMIUM ||
+    process.env.CHROME_PATH ||
+    (fs.existsSync('/run/current-system/sw/bin/chromium')
+      ? '/run/current-system/sw/bin/chromium'
+      : undefined);
   const b = await chromium.launch({
-    executablePath:
-      process.env.CHROME ||
-      process.env.CHROMIUM ||
-      process.env.CHROME_PATH ||
-      '/run/current-system/sw/bin/chromium',
+    ...(exe ? { executablePath: exe } : {}),
     args: ['--no-sandbox'],
   });
   try {

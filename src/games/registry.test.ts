@@ -24,17 +24,17 @@ function makeStorage() {
 }
 
 describe("canonical game registry", () => {
-  it("covers all 16 live games with unique IDs, slugs, paths, and art keys", () => {
-    expect(GAME_REGISTRY).toHaveLength(16);
+  it("covers all 24 live games with unique IDs, slugs, paths, and art keys", () => {
+    expect(GAME_REGISTRY).toHaveLength(24);
 
     const ids = GAME_REGISTRY.map((g) => g.id);
     const slugs = GAME_REGISTRY.map((g) => g.slug);
     const artKeys = GAME_REGISTRY.map((g) => g.artKey);
 
-    expect(new Set(ids).size).toBe(16);
-    expect(new Set(slugs).size).toBe(16);
-    expect(new Set(artKeys).size).toBe(16);
-    expect(Object.keys(GAME_PATHS)).toHaveLength(16);
+    expect(new Set(ids).size).toBe(24);
+    expect(new Set(slugs).size).toBe(24);
+    expect(new Set(artKeys).size).toBe(24);
+    expect(Object.keys(GAME_PATHS)).toHaveLength(24);
 
     for (const entry of GAME_REGISTRY) {
       expect(entry.slug.length).toBeGreaterThan(0);
@@ -47,18 +47,30 @@ describe("canonical game registry", () => {
     expect(RESUMABLE_GAME_IDS).toEqual(
       GAME_REGISTRY.filter((g) => g.resumable).map((g) => g.id),
     );
+    expect(RESUMABLE_GAME_IDS).toContain("salvo");
+    expect(RESUMABLE_GAME_IDS).toContain("duel");
+    expect(RESUMABLE_GAME_IDS).toContain("orbit");
+    expect(RESUMABLE_GAME_IDS).toContain("veil");
+    expect(RESUMABLE_GAME_IDS).toContain("sudoku");
+    expect(RESUMABLE_GAME_IDS).toContain("cornerstone");
+    expect(RESUMABLE_GAME_IDS).toContain("connect4");
+    expect(RESUMABLE_GAME_IDS).toContain("chess");
+    expect(RESUMABLE_GAME_IDS).toContain("nonogram");
+    expect(RESUMABLE_GAME_IDS).toContain("spider");
+    expect(RESUMABLE_GAME_IDS).toContain("nummatch");
+    expect(RESUMABLE_GAME_IDS).toContain("flow");
   });
 
-  it("assigns exactly 2 games per palette matching the 8-color specification", () => {
+  it("assigns exactly 3 games per palette matching the 8-color specification", () => {
     const expectedByPalette: Record<PaletteId, string[]> = {
-      olive: ["pebbles", "solo"],
-      teal: ["duel", "sonar"],
-      rust: ["trail", "triplet"],
-      gold: ["dice", "race"],
-      plum: ["draft", "edges"],
-      slate: ["digits", "salvo"],
-      crimson: ["car", "words"],
-      lavender: ["orbit", "veil"],
+      olive: ["cornerstone", "pebbles", "solo"],
+      teal: ["duel", "nonogram", "sonar"],
+      rust: ["flow", "trail", "triplet"],
+      gold: ["chess", "dice", "race"],
+      plum: ["draft", "edges", "spider"],
+      slate: ["digits", "salvo", "sudoku"],
+      crimson: ["car", "connect4", "words"],
+      lavender: ["nummatch", "orbit", "veil"],
     };
 
     expect(PALETTES).toHaveLength(8);
@@ -68,20 +80,22 @@ describe("canonical game registry", () => {
       const assigned = GAME_REGISTRY.filter((g) => g.palette === palette)
         .map((g) => g.id)
         .sort();
-      expect(assigned).toHaveLength(2);
+      expect(assigned).toHaveLength(3);
       expect(assigned).toEqual(expectedByPalette[palette]);
     }
   });
 
-  it("marks Salvo Fleet non-printable and removes Quick (6) from High Five copy", () => {
+  it("marks Salvo Fleet printable & resumable and removes Quick (6) from High Five copy", () => {
     const salvo = getGame("salvo");
     expect(salvo).toBeDefined();
-    expect(salvo?.printable).toBe(false);
+    expect(salvo?.printable).toBe(true);
+    expect(salvo?.resumable).toBe(true);
 
     const highFive = getGame("dice");
     expect(highFive).toBeDefined();
     expect(highFive?.desc).not.toMatch(/quick\s*\(6\)/i);
     expect(highFive?.rulesText).not.toMatch(/quick\s*\(6\)/i);
+    expect(highFive?.launchModes).toContain("solo");
   });
 });
 

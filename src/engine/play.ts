@@ -1,5 +1,5 @@
 import { match } from "./games";
-import { getGame } from "../games/registry";
+import { GAME_REGISTRY, getGame } from "../games/registry";
 // A tiny public-information rules contract: one digit per action, no DOM, clock or network.
 type State = { board: number[]; totals: number[] };
 type Rule = {
@@ -80,39 +80,47 @@ export const modes = {
   mail: "By message",
 };
 export function available(
-  action: string,
+  actionOrId: string,
   mode: string,
   count: number,
   native = false,
 ) {
-  const multi = action === "race" || action === "dice";
-  const remote =
-    multi ||
-    action === "local" ||
-    action === "duel" ||
-    action === "salvo" ||
-    Object.hasOwn(rules, action);
-  const solo = !remote && action !== "veil";
-  if (
-    count &&
-    (solo
-      ? count !== 1
-      : count !== 2 && !(multi && (count === 3 || count === 4)))
-  )
-    return false;
+  const g = GAME_REGISTRY.find(
+    (entry) => entry.action === actionOrId || entry.id === actionOrId,
+  );
+  if (!g) return false;
   switch (mode) {
     case "all":
-      return true;
+      return (
+        count === 0 ||
+        g.seats.includes(count) ||
+        (g.launchModes.includes("solo") && count === 1)
+      );
     case "solo":
-      return solo;
+      return g.launchModes.includes("solo") && (count === 0 || count === 1);
     case "local":
-      return !solo;
+      return (
+        g.launchModes.includes("local") &&
+        (count === 0 || g.seats.includes(count))
+      );
     case "mail":
-      return remote && !(native && action === "duel");
+      return (
+        g.launchModes.includes("mail") &&
+        !(native && g.id === "duel") &&
+        (count === 0 ||
+          (g.seats.includes(count) && (g.id !== "cornerstone" || count === 2)))
+      );
     case "live":
-      return remote;
+      return (
+        g.launchModes.includes("live") &&
+        (count === 0 || g.seats.includes(count))
+      );
     case "ble":
-      return native && remote;
+      return (
+        native &&
+        g.launchModes.includes("live") &&
+        (count === 0 || g.seats.includes(count))
+      );
     default:
       return false;
   }

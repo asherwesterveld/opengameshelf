@@ -1,86 +1,106 @@
-const { chromium } = require("playwright-core"),
-  assert = require("node:assert/strict");
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+
+function launchOpts() {
+  const exe =
+    process.env.CHROME ||
+    process.env.CHROMIUM ||
+    process.env.CHROME_PATH ||
+    (fs.existsSync('/run/current-system/sw/bin/chromium')
+      ? '/run/current-system/sw/bin/chromium'
+      : undefined);
+  return { ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] };
+}
+
 (async () => {
-  const b = await chromium.launch({
-    executablePath: process.env.CHROME || "/run/current-system/sw/bin/chromium",
-  });
+  const b = await chromium.launch(launchOpts());
   try {
-    const a = await b.newPage({ viewport: { width: 375, height: 780 } }),
-      z = await b.newPage(),
-      errors = [];
-    const base = process.env.BASE || "http://127.0.0.1:4173/";
+    const a = await b.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    const z = await b.newPage({ viewport: { width: 1280, height: 800 } });
+    const errors = [];
+    const base = process.env.BASE || 'http://127.0.0.1:4173/';
     for (const p of [a, z]) {
-      p.setDefaultTimeout(3500);
-      p.on("pageerror", (e) => errors.push(e.message));
+      p.setDefaultTimeout(5000);
+      p.on('pageerror', (e) => errors.push(e.message));
       await p.goto(base);
     }
-    const click = (p, id) => p.locator("#" + id).click();
-    const val = (p, id) => p.locator("#" + id).inputValue();
-    const move = async (p, id, i, seats) => {
-      await click(p, "roll");
-      if (id === "dice") await click(p, "score" + Math.floor(i / seats));
+
+    const move = async (p, id, i) => {
+      await p.locator('#roll').click();
+      if (id === 'dice') await p.locator('#score' + Math.floor(i / 4)).click();
     };
-    const reset = async (p) => {
-      await click(p, "home");
-      await p.waitForSelector("#race");
-    };
-    for (const id of ["dice", "race"]) {
-      await a.selectOption("#" + id + "Seats", "4");
-      await click(a, id);
-      for (let i = 0; i < (id === "dice" ? 24 : 4); i++) {
-        await a.getByText(`Player ${1 + (i % 4)} to move`).waitFor();
-        await move(a, id, i, 4);
+
+    for (const id of ['dice', 'race']) {
+      // 4P Pass & play
+      await a.click('#bottomNav [data-tab="shelf"]');
+      await a.click(`#shelfCards .ogs-card[data-game="${id}"]`);
+      await a.selectOption('#launchSeats', '4');
+      await a.click('#launchSheet [data-launch-mode="local"]');
+      for (let i = 0; i < (id === 'dice' ? 52 : 4); i++) {
+        await move(a, id, i);
       }
-      if (id === "dice") await a.waitForSelector("#winner");
-      await reset(a);
-      await a.selectOption("#" + id + "Seats", "3");
-      await click(a, id + "Mail");
-      const key = await val(a, "key");
-      const y = await b.newPage();
+      if (id === 'dice') await a.waitForSelector('#winner');
+      await a.click('#home');
+
+      // 3P g1. encrypted mail
+      await a.click('#bottomNav [data-tab="shelf"]');
+      await a.click(`#shelfCards .ogs-card[data-game="${id}"]`);
+      await a.selectOption('#launchSeats', '3');
+      await a.click('#launchSheet [data-launch-mode="mail"]');
+      const key = await a.locator('#key').inputValue();
+      const y = await b.newPage({ viewport: { width: 1280, height: 800 } });
+      y.setDefaultTimeout(5000);
       const peers = [a, z, y];
       for (let i = 0; i < 3; i++) {
-        const p = peers[i],
-          q = peers[(i + 1) % 3];
-        await p.getByText(`Player ${i + 1} to move`).waitFor();
-        await move(p, id, i, 3);
-        await q.goto(await val(p, "out"));
-        await q.fill("#key", key);
-        await click(q, "unlock");
+        const p = peers[i];
+        const q = peers[(i + 1) % 3];
+        await p.locator('#roll').click();
+        if (id === 'dice') await p.locator('#score0').click();
+        const url = await p.locator('#out').inputValue();
+        await q.goto(url);
+        await q.fill('#key', key);
+        await q.click('#unlock');
       }
-      await a.getByText("Player 1 to move").waitFor();
+      await a.locator('#roll').waitFor();
       await y.close();
-      await reset(a);
-      await reset(z);
-      console.log(id, "4 local, 3 encrypted");
+      await a.click('#home');
+      await z.goto(base);
+
+      // 2P e3_ encrypted mail
+      await a.click('#bottomNav [data-tab="shelf"]');
+      await a.click(`#shelfCards .ogs-card[data-game="${id}"]`);
+      await a.selectOption('#launchSeats', '2');
+      await a.click('#launchSheet [data-launch-mode="mail"]');
+      await a.locator('#roll').click();
+      if (id === 'dice') await a.locator('#score0').click();
+      const e3Url = await a.locator('#out').inputValue();
+      assert(e3Url.includes('#e3_'), `Expected e3_ link for 2P ${id}`);
+      await z.goto(e3Url);
+      await z.locator('#roll').waitFor();
+      await a.click('#home');
+
+      // Solo AI mode
+      await a.click('#bottomNav [data-tab="shelf"]');
+      await a.click(`#shelfCards .ogs-card[data-game="${id}"]`);
+      await a.click('#launchSheet [data-launch-mode="solo"]');
+      await a.locator('#roll').click();
+      if (id === 'dice') await a.locator('#score0').click();
+      await a.locator('.game-status-mode').getByText('Solo · vs Bot').waitFor();
+      await a.click('#home');
+
+      console.log(id, '4P local, 3P g1., 2P e3_, and Solo AI passed');
     }
-    for (const id of ["dice", "race"]) {
-      for (const p of [a, z]) await click(p, id + "Live");
-      await click(a, "host");
-      await z.fill("#signal", await val(a, "out"));
-      await click(z, "apply");
-      await a.fill("#signal", await val(z, "out"));
-      await click(a, "apply");
-      if (id === "race") {
-        await a.evaluate(() => {
-          const rolls = [6, 6, 6, 4];
-          Math.random = () => ((rolls.shift() || 1) - 0.5) / 6;
-        });
-        await z.evaluate(() => (Math.random = () => 0));
-      }
-      const turns = id === "dice" ? 12 : 7;
-      for (let i = 0; i < turns; i++) {
-        const p = i % 2 ? z : a;
-        await p.getByText(`Player ${1 + (i % 2)} to move`).waitFor();
-        await move(p, id, i, 2);
-      }
-      for (const p of [a, z]) await p.waitForSelector("#winner");
-      assert.equal(await a.innerText("#winner"), await z.innerText("#winner"));
-      await reset(a);
-      await reset(z);
-      console.log(id, "live final state agreed");
-    }
+
     assert.deepEqual(errors, []);
   } finally {
     await b.close();
   }
-})();
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

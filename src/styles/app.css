@@ -658,9 +658,16 @@ body.in-game .play > #extra:empty,
   display: none;
 }
 
-body.in-game:has(.hv-shell, .game-play-area) {
+body.in-game:has(.hv-shell, .game-play-area, .app-root.mode-single.embedded) {
   height: 100dvh;
   overflow: hidden;
+}
+
+.carjam-spa-host {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 @media (max-height: 580px) {
@@ -2039,10 +2046,20 @@ article.ogs-card:hover {
   font: 600 14px system-ui;
 }
 
+.launch-mode-btn[hidden] {
+  display: none;
+}
+
 .launch-mode-btn.secondary {
   background: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
+}
+
+.launch-mode-btn.secondary.active {
+  background: var(--game-paper);
+  border-color: var(--game-edge);
+  color: var(--game-ink);
 }
 
 /* Floating Toast */
