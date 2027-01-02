@@ -1,0 +1,678 @@
+/* M1A Unified 4-Zone Dark-Tabletop Styles for Vanilla Grid & Challenge Games */
+
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) #gameBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Status pill & mode strip polish */
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) .game-status-strip {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 2px 0 8px;
+}
+
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) .game-status-strip #status:empty {
+  display: none;
+}
+
+/* Fluid square board stage filling Zone 3 */
+body.in-game .ogs-board-stage {
+  flex: 1;
+  min-height: 210px;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+body.in-game .ogs-board-stage #grid {
+  width: min(100cqw, 100cqh, 540px);
+  max-width: 100%;
+  margin: 0;
+  gap: clamp(6px, 1.8cqw, 12px);
+}
+
+@media (max-height: 620px) {
+  body.in-game .ogs-board-stage {
+    container-type: inline-size;
+    min-height: 0;
+  }
+  body.in-game .ogs-board-stage #grid {
+    width: min(100%, 340px);
+  }
+}
+
+body.in-game .ogs-board-stage #grid button {
+  border-radius: clamp(10px, 3cqw, 18px);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-weight: 700;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+}
+
+body.in-game .ogs-board-stage #grid.compact button {
+  font-size: clamp(18px, 4.5cqw, 28px);
+  border-radius: clamp(10px, 2.6cqw, 15px);
+}
+
+body.in-game .ogs-board-stage #grid button:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+/* ============================================================
+   1. Green Light (solo, Olive)
+   ============================================================ */
+body.in-game .solo-play .junction-picker {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+body.in-game .solo-play .junction-btn {
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 0;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  font: 700 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body.in-game .solo-play .junction-btn.active {
+  background: var(--game-paper);
+  color: var(--game-ink);
+  border-color: var(--game-edge);
+  box-shadow: inset 0 0 0 1px var(--game-edge);
+}
+
+body.in-game .solo-play #grid button {
+  font-size: clamp(26px, 7cqw, 42px);
+}
+
+body.in-game .solo-play #grid button.lit {
+  background: var(--game-base);
+  border-color: var(--game-ink);
+  color: var(--game-ink);
+  box-shadow: inset 0 0 18px rgba(198, 205, 123, 0.16);
+}
+
+/* ============================================================
+   2. Echo Fleet (sonar, Teal)
+   ============================================================ */
+body.in-game .challenge-sonar .sonar-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--text-secondary);
+}
+
+body.in-game .challenge-sonar .sonar-pips i {
+  font-style: normal;
+}
+
+body.in-game .challenge-sonar .sonar-pips i.hit {
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-sonar #grid button.lit {
+  background: var(--game-base);
+  border-color: var(--game-ink);
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-sonar #grid button.clue-zero {
+  background: #1d2221;
+  border-color: rgba(255, 255, 255, 0.05);
+  color: #677470;
+}
+
+body.in-game .challenge-sonar #grid button.clue-low {
+  background: var(--game-paper);
+  border-color: var(--game-edge);
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-sonar #grid button.clue-high {
+  background: #3b301e;
+  border-color: rgba(242, 196, 90, 0.45);
+  color: var(--accent-gold);
+}
+
+body.in-game .challenge-sonar #grid button.crosshair {
+  box-shadow: inset 0 0 0 2px rgba(156, 208, 186, 0.38);
+}
+
+/* ============================================================
+   3. Mine Trail (trail, Rust)
+   ============================================================ */
+body.in-game .challenge-trail .trail-edge {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-align: center;
+  font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  background: var(--bg-surface);
+  border: 1px dashed var(--game-edge);
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-trail .trail-edge.goal {
+  background: var(--game-paper);
+  border-color: var(--game-ink);
+  color: var(--accent-gold);
+}
+
+body.in-game .challenge-trail #grid button.lit {
+  background: var(--game-base);
+  border-color: var(--game-ink);
+  color: var(--text-primary);
+}
+
+body.in-game .challenge-trail #grid button.step-open {
+  background: var(--game-paper);
+  border: 2px dashed var(--game-ink);
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-trail #grid button.clue-zero {
+  background: #202322;
+  color: #7d8580;
+}
+
+body.in-game .challenge-trail #grid button.clue-low {
+  background: #2f2825;
+  border-color: var(--game-edge);
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-trail #grid button.clue-high {
+  background: #3d2c20;
+  border-color: rgba(242, 196, 90, 0.45);
+  color: var(--accent-gold);
+}
+
+body.in-game .challenge-trail #grid button.mine-hit {
+  background: #4d2222;
+  border-color: #d96b5b;
+  color: #ffb5a1;
+}
+
+/* ============================================================
+   4. Twelve (draft, Plum)
+   ============================================================ */
+body.in-game .challenge-draft .draft-hud {
+  flex-shrink: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+body.in-game .challenge-draft .draft-sum {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--game-edge);
+  font-size: 13.5px;
+}
+
+body.in-game .challenge-draft .draft-sum strong {
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-draft .draft-sum span {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+body.in-game .challenge-draft .draft-rounds {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body.in-game .challenge-draft .draft-rounds span {
+  display: grid;
+  place-items: center;
+  padding: 5px 4px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+}
+
+body.in-game .challenge-draft .draft-rounds span.current {
+  border-color: var(--game-ink);
+  background: var(--game-paper);
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-draft .draft-rounds span.done {
+  background: var(--bg-surface-elevated);
+  border-color: var(--game-edge);
+  color: var(--text-primary);
+}
+
+body.in-game .challenge-draft .draft-stage {
+  flex: 1;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+}
+
+body.in-game .challenge-draft .draft-stage #grid.cards {
+  flex: 1;
+  width: min(100%, 620px);
+  max-height: clamp(200px, 46dvh, 360px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 14px);
+  align-items: stretch;
+}
+
+body.in-game .challenge-draft .draft-stage #grid.cards:empty {
+  display: none;
+}
+
+body.in-game .challenge-draft .draft-stage #grid.cards button {
+  height: 100%;
+  min-height: 140px;
+  aspect-ratio: auto;
+  border-radius: 16px;
+  padding: 12px 6px;
+  background: linear-gradient(165deg, var(--game-paper), var(--bg-surface));
+  border: 1px solid var(--game-edge);
+  color: var(--text-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+body.in-game .challenge-draft .draft-stage #grid.cards button.lit {
+  background: var(--game-base);
+  border-color: var(--accent-gold);
+  color: var(--game-ink);
+  opacity: 0.65;
+}
+
+body.in-game .challenge-draft .draft-stage #grid.cards .card-rank {
+  font: 700 clamp(28px, 6vw, 44px) / 1 'Fraunces', Georgia, serif;
+  color: var(--text-primary);
+}
+
+body.in-game .challenge-draft .draft-stage #grid.cards .card-pips {
+  font-size: clamp(10px, 2vw, 13px);
+  line-height: 1.3;
+  letter-spacing: 0.1em;
+  color: var(--game-ink);
+  max-width: 100%;
+  word-break: break-word;
+  text-align: center;
+}
+
+body.in-game .challenge-draft .draft-complete-card {
+  margin: auto;
+  width: min(100%, 420px);
+  padding: 20px 16px;
+  border-radius: 16px;
+  background: var(--game-paper);
+  border: 1px solid var(--game-edge);
+  text-align: center;
+  display: grid;
+  gap: 6px;
+}
+
+body.in-game .challenge-draft .draft-complete-card strong {
+  font: 700 28px/1.1 'Fraunces', Georgia, serif;
+  color: var(--game-ink);
+}
+
+body.in-game .challenge-draft .draft-complete-card span {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+/* ============================================================
+   5 & 6. Dial Lock (digits, Slate) & Word Compass (words, Crimson)
+   ============================================================ */
+body.in-game .clue-play .clue-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body.in-game .clue-play .clue-legend .exact {
+  color: #a6cb78;
+}
+
+body.in-game .clue-play .clue-legend .up {
+  color: var(--accent-gold);
+}
+
+body.in-game .clue-play .clue-legend .down {
+  color: var(--game-ink);
+}
+
+body.in-game .clue-play .clue-board {
+  flex: 1;
+  min-height: 220px;
+  width: min(100%, 440px);
+  max-height: 580px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(5px, 1.1dvh, 9px);
+}
+
+body.in-game .clue-play .clue-history,
+body.in-game .clue-play .clue-slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-height: 0;
+}
+
+body.in-game .clue-play #history.clue-history,
+body.in-game .clue-play .clue-history {
+  flex: var(--clue-used, 0) 1 0;
+  letter-spacing: 0;
+}
+
+body.in-game .clue-play .clue-slots {
+  flex: var(--clue-left, 6) 1 0;
+}
+
+body.in-game .clue-play .clue-history:empty,
+body.in-game .clue-play .clue-slots:empty {
+  display: none;
+}
+
+body.in-game .clue-play .clue-row {
+  flex: 1;
+  min-height: 36px;
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(6px, 1.8vw, 10px);
+}
+
+body.in-game .clue-play .clue-row.empty span {
+  height: 100%;
+  border-radius: 12px;
+  background: var(--game-paper);
+  border: 1px dashed var(--game-edge);
+  opacity: 0.72;
+}
+
+body.in-game .clue-play .clue-tile {
+  height: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--game-edge);
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+body.in-game .clue-play .clue-tile .clue-char {
+  font-size: clamp(18px, 4.5vw, 24px);
+}
+
+body.in-game .clue-play .clue-tile .clue-mark {
+  font-size: clamp(13px, 3vw, 16px);
+}
+
+body.in-game .clue-play .clue-tile.exact {
+  background: rgba(143, 168, 107, 0.22);
+  border-color: #93ad67;
+  color: #dce9a4;
+}
+
+body.in-game .clue-play .clue-tile.up {
+  background: rgba(242, 196, 90, 0.16);
+  border-color: #d4a145;
+  color: #ffd77d;
+}
+
+body.in-game .clue-play .clue-tile.down {
+  background: var(--game-paper);
+  border-color: var(--game-edge);
+  color: var(--game-ink);
+}
+
+/* Zone 4 Clue Input Form */
+body.in-game .clue-play .game-action-bar .clue-bar-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+body.in-game .clue-play .game-action-bar #guess {
+  flex: 1;
+  min-width: 108px;
+  max-width: 180px;
+  height: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--game-edge);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: 700 20px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+body.in-game .clue-play .game-action-bar #guess:focus {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 1px;
+}
+
+body.in-game .clue-play .game-action-bar #check {
+  flex: 1;
+  min-width: 84px;
+}
+
+body.in-game .clue-play .game-action-bar .clue-again-compact {
+  width: 48px;
+  min-width: 48px;
+  padding: 0;
+  font-size: 19px;
+}
+
+/* ============================================================
+   7. Triplet (triplet, Rust)
+   ============================================================ */
+body.in-game .triplet-play .triplet-players {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+body.in-game .triplet-play .triplet-players span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 700 12.5px system-ui;
+  white-space: nowrap;
+}
+
+body.in-game .triplet-play .triplet-players span.active {
+  background: var(--game-paper);
+  border-color: var(--game-edge);
+  color: var(--game-ink);
+  box-shadow: none;
+}
+
+body.in-game .triplet-play #grid button {
+  border-radius: clamp(12px, 3cqw, 18px);
+}
+
+body.in-game .triplet-play #grid button:empty {
+  background: radial-gradient(circle, rgba(255, 179, 130, 0.22) 3px, transparent 4px), var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+body.in-game .triplet-play #grid button:not(:empty) {
+  font-weight: 700;
+  font-size: clamp(28px, 8.5cqw, 48px);
+}
+
+body.in-game .triplet-play #grid button.red:not(:empty) {
+  background: var(--game-paper);
+  border-color: var(--game-edge);
+  color: var(--game-ink);
+}
+
+body.in-game .triplet-play #grid button.blue:not(:empty) {
+  background: #223230;
+  border-color: #4f7b74;
+  color: #9cd0ba;
+}
+
+body.in-game .triplet-play #grid button.fresh {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+body.in-game .triplet-play #grid button.win-cell {
+  background: var(--accent-gold) !important;
+  border-color: var(--accent-gold) !important;
+  color: var(--accent-gold-text) !important;
+  box-shadow: none !important;
+}
+
+/* ============================================================
+   Shared Zone 3 #send / #extra cards
+   ============================================================ */
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) #send:not(:empty),
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) #extra:not(:empty) {
+  flex-shrink: 0;
+  margin: 10px 0 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+}
+
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) #send label,
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) #extra label {
+  color: var(--game-ink);
+}
+
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) #send textarea {
+  margin: 6px 0 8px;
+  min-height: 58px;
+}
+
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) #send .mail-hint {
+  margin: 0;
+}
+
+body.in-game :is(.solo-play, .challenge-play, .triplet-play) #extra p:last-child {
+  margin-bottom: 0;
+  font-size: 13px;
+}
+
+/* ============================================================
+   8. Live & Bluetooth Lobbies
+   ============================================================ */
+body.in-game .live-play .live-lobby-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 12px 0;
+}
+
+body.in-game .live-play .live-lobby,
+body.in-game .live-play .live-timeout-banner {
+  width: 100%;
+  max-width: 440px;
+  margin: auto;
+  border-color: var(--game-edge, var(--border-subtle));
+}
+
+body.in-game .live-play .live-lobby small {
+  color: var(--game-ink, var(--accent-gold));
+}
+
+body.in-game .live-play .live-lobby p,
+body.in-game .live-play .live-timeout-banner p {
+  display: block;
+}
+
+body.in-game .live-play .live-count {
+  background: var(--game-paper, var(--bg-surface-elevated));
+  border: 1px solid var(--game-edge, var(--border-subtle));
+  color: var(--game-ink, var(--accent-gold));
+}
+
+body.in-game .live-play .live-actions .cta-primary {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--accent-gold);
+  color: var(--accent-gold-text);
+  font: 700 16px system-ui;
+  box-shadow: none;
+}
+
+body.in-game .live-play .live-actions .alt {
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  font: 600 15px system-ui;
+  box-shadow: none;
+}

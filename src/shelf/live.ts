@@ -1,3 +1,4 @@
+import "./games.css";
 import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import { Table } from "../App";
@@ -5,7 +6,10 @@ import { RuleTable } from "../RuleTable";
 import { play as match, rules } from "../engine/play";
 import { isNativePlatform, shareBase } from "../platform";
 import { canShare, shareFile, shareTurn } from "../share";
+import { ensureSlot } from "../shell/gameDom";
 import { renderQrSvg } from "../shell/qr";
+import { playTap } from "../shell/sound";
+import { hapticTap } from "../shell/storage";
 import {
   formatLiveFragment,
   generateRoomCredentials,
@@ -79,6 +83,12 @@ function isLiveMsg(data: unknown): data is LiveMessage {
   return false;
 }
 
+function showLobby(innerHtml: string) {
+  show(
+    `<div class="play live-play"><div id="panel"><div class="game-play-area live-lobby-area">${innerHtml}</div></div></div>`,
+  );
+}
+
 export function liveRoom(
   id: string,
   opts: {
@@ -111,10 +121,14 @@ export function liveRoom(
     const btHint = isNativePlatform()
       ? "Offline — use Pass & play or Bluetooth instead."
       : "Offline — use Pass & play instead.";
-    show(
-      `<div class="play"><div class="live-lobby"><h3>${title}</h3><p>${btHint}</p><button type="button" id="liveBack" class="alt">Back</button></div></div>`,
+    showLobby(
+      `<div class="live-lobby"><small>Live · Offline</small><h3>${title}</h3><p>${btHint}</p><div class="live-actions"><button type="button" id="liveBack" class="alt">Back</button></div></div>`,
     );
-    $("liveBack").onclick = deps.onCancel;
+    $("liveBack").onclick = () => {
+      playTap();
+      hapticTap();
+      deps.onCancel();
+    };
     return;
   }
 
@@ -155,17 +169,25 @@ export function liveRoom(
         .filter(Boolean)
         .join("\n");
     const logFilename = `ogs-live-${creds.roomId.slice(0, 6)}.log`;
-    show(
-      `<div class="play"><div class="live-timeout-banner" role="alert"><h3>Couldn't connect directly</h3><p class="live-fail-reason">${escapeHtml(reason)}</p><p>Try turning off VPN or having one player switch between Wi-Fi and mobile data, or continue via By message instead.</p><details class="live-diag-details"><summary>Troubleshooting log</summary><pre class="live-diag-pre">${escapeHtml(report)}</pre></details><div class="live-actions"><button type="button" id="liveFallbackMail">Continue via By message</button><button type="button" id="liveRetry" class="alt">Retry</button><button type="button" id="liveShareLog" class="alt">Share log (.log)</button><button type="button" id="liveCopyLog" class="alt">Copy log</button><button type="button" id="liveCancelTimeout" class="alt">Cancel</button></div></div></div>`,
+    showLobby(
+      `<div class="live-timeout-banner" role="alert"><small>Live · Connection timed out</small><h3>Couldn't connect directly</h3><p class="live-fail-reason">${escapeHtml(reason)}</p><p>Try turning off VPN or having one player switch between Wi-Fi and mobile data, or continue via By message instead.</p><details class="live-diag-details"><summary>Troubleshooting log</summary><pre class="live-diag-pre">${escapeHtml(report)}</pre></details><div class="live-actions"><button type="button" id="liveFallbackMail" class="cta-primary">Continue via By message</button><button type="button" id="liveRetry" class="alt">Retry</button><button type="button" id="liveShareLog" class="alt">Share log (.log)</button><button type="button" id="liveCopyLog" class="alt">Copy log</button><button type="button" id="liveCancelTimeout" class="alt">Cancel</button></div></div>`,
     );
     $("liveFallbackMail").onclick = () => {
+      playTap();
+      hapticTap();
       clear();
       deps.fallbackMail(id, maxSeats);
     };
-    $("liveRetry").onclick = () => liveRoom(id, opts, deps);
+    $("liveRetry").onclick = () => {
+      playTap();
+      hapticTap();
+      liveRoom(id, opts, deps);
+    };
     const shareLogBtn = document.getElementById("liveShareLog");
     if (shareLogBtn) {
       shareLogBtn.onclick = async () => {
+        playTap();
+        hapticTap();
         const result = await shareFile(
           "Open Game Shelf · Live Log",
           logFilename,
@@ -179,6 +201,8 @@ export function liveRoom(
       };
     }
     $("liveCopyLog").onclick = async () => {
+      playTap();
+      hapticTap();
       try {
         await navigator.clipboard.writeText(report);
         $("liveCopyLog").textContent = "Log copied";
@@ -197,6 +221,8 @@ export function liveRoom(
       }
     };
     $("liveCancelTimeout").onclick = () => {
+      playTap();
+      hapticTap();
       clear();
       deps.onCancel();
     };
@@ -204,8 +230,8 @@ export function liveRoom(
 
   if (isHost) {
     const hasShare = canShare();
-    show(
-      `<div class="play"><div class="live-lobby"><small>Live · Peer-to-peer</small><h3>${title}</h3><p id="liveStatusText" class="live-status-text">Waiting for friend…</p><div id="liveCount" class="live-count">1 / ${maxSeats} joined</div><div id="liveQrBox" class="live-qr-box" aria-label="Invite QR code"></div><div class="live-actions">${hasShare ? '<button type="button" id="liveShareBtn">Share Invite Link</button><button type="button" id="liveCopyBtn" class="alt">Copy Link</button>' : '<button type="button" id="liveCopyBtn">Copy Link</button>'}${multi ? '<button type="button" id="liveStartBtn" class="alt" hidden>Start Game</button>' : ""}<button type="button" id="liveCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Direct peer-to-peer. Your IP address is visible to the other player.</p></div></div>`,
+    showLobby(
+      `<div class="live-lobby"><small>Live · Peer-to-peer</small><h3>${title}</h3><p id="liveStatusText" class="live-status-text">Waiting for friend…</p><div id="liveCount" class="live-count">1 / ${maxSeats} joined</div><div id="liveQrBox" class="live-qr-box" aria-label="Invite QR code"></div><div class="live-actions">${hasShare ? '<button type="button" id="liveShareBtn" class="cta-primary">Share Invite Link</button><button type="button" id="liveCopyBtn" class="alt">Copy Link</button>' : '<button type="button" id="liveCopyBtn" class="cta-primary">Copy Link</button>'}${multi ? '<button type="button" id="liveStartBtn" class="cta-primary" hidden>Start Game</button>' : ""}<button type="button" id="liveCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Direct peer-to-peer. Your IP address is visible to the other player.</p></div>`,
     );
     void renderQrSvg(inviteUrl)
       .then((svg) => {
@@ -216,10 +242,14 @@ export function liveRoom(
     const shareBtn = document.getElementById("liveShareBtn");
     if (shareBtn) {
       shareBtn.onclick = () => {
+        playTap();
+        hapticTap();
         void shareTurn(`${title} · Open Game Shelf`, "", inviteUrl);
       };
     }
     $("liveCopyBtn").onclick = async () => {
+      playTap();
+      hapticTap();
       try {
         await navigator.clipboard.writeText(inviteUrl);
         $("liveCopyBtn").textContent = "Link copied";
@@ -228,14 +258,18 @@ export function liveRoom(
       }
     };
     $("liveCancelBtn").onclick = () => {
+      playTap();
+      hapticTap();
       clear();
       deps.onCancel();
     };
   } else {
-    show(
-      `<div class="play"><div class="live-lobby"><small>Live · Peer-to-peer</small><h3>${title}</h3><div class="live-spinner" aria-hidden="true"></div><p id="liveStatusText" class="live-status-text">Connecting to room…</p><div class="live-actions"><button type="button" id="liveCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Direct peer-to-peer. Your IP address is visible to the other player.</p></div></div>`,
+    showLobby(
+      `<div class="live-lobby"><small>Live · Peer-to-peer</small><h3>${title}</h3><div class="live-spinner" aria-hidden="true"></div><p id="liveStatusText" class="live-status-text">Connecting to room…</p><div class="live-actions"><button type="button" id="liveCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Direct peer-to-peer. Your IP address is visible to the other player.</p></div>`,
     );
     $("liveCancelBtn").onclick = () => {
+      playTap();
+      hapticTap();
       clear();
       deps.onCancel();
     };
@@ -293,10 +327,8 @@ export function liveRoom(
           activeRoot = createRoot($("panel"));
           setRoot(activeRoot);
         }
-        const sendEl = document.getElementById("send");
-        if (sendEl) {
-          sendEl.innerHTML = `<div id="liveReconnBadge" class="live-reconnecting" hidden>Reconnecting…</div>`;
-        }
+        const sendEl = ensureSlot("send");
+        sendEl.innerHTML = `<div id="liveReconnBadge" class="live-reconnecting" hidden>Reconnecting…</div>`;
         draw();
       };
 
@@ -507,10 +539,8 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
         activeRoot = createRoot($("panel"));
         setRoot(activeRoot);
       }
-      const sendEl = document.getElementById("send");
-      if (sendEl) {
-        sendEl.innerHTML = `<div id="liveReconnBadge" class="live-reconnecting" hidden>Reconnecting…</div>`;
-      }
+      const sendEl = ensureSlot("send");
+      sendEl.innerHTML = `<div id="liveReconnBadge" class="live-reconnecting" hidden>Reconnecting…</div>`;
       draw();
     };
 
@@ -610,43 +640,57 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
     reason?: "bluetooth-off" | "location-off" | "unavailable" | "permission-denied",
     canOpenSettings = false,
   ) => {
-    show(
-      `<div class="play"><div class="live-lobby"><small>Bluetooth · Offline</small><h3>${title}</h3><p>${message}</p><div class="live-actions">${canOpenSettings ? '<button type="button" id="bleSettingsBtn">Open Settings</button>' : ""}<button type="button" id="bleRetryBtn" class="alt">Try again</button><button type="button" id="bleBackBtn" class="alt">Cancel</button></div></div></div>`,
+    showLobby(
+      `<div class="live-lobby"><small>Bluetooth · Offline</small><h3>${title}</h3><p>${message}</p><div class="live-actions">${canOpenSettings ? '<button type="button" id="bleSettingsBtn" class="cta-primary">Open Settings</button>' : ""}<button type="button" id="bleRetryBtn" class="alt">Try again</button><button type="button" id="bleBackBtn" class="alt">Cancel</button></div></div>`,
     );
     const settingsBtn = document.getElementById("bleSettingsBtn");
     if (settingsBtn) {
       settingsBtn.onclick = () => {
+        playTap();
+        hapticTap();
         if (reason === "location-off") void openLocSettings();
         else void openBleSettings();
       };
     }
-    $("bleRetryBtn").onclick = () => bleRoom(id, maxSeats, deps);
+    $("bleRetryBtn").onclick = () => {
+      playTap();
+      hapticTap();
+      bleRoom(id, maxSeats, deps);
+    };
     $("bleBackBtn").onclick = () => {
+      playTap();
+      hapticTap();
       cleanupScan();
       clear();
       deps.onCancel();
     };
   };
 
-  show(
-    `<div class="play"><div class="live-lobby"><small>Bluetooth · Offline</small><h3>${title}</h3><p class="live-status-text">Host a nearby table or join one without internet.</p><div class="live-actions"><button type="button" id="bleHostBtn">Host a table</button><button type="button" id="bleJoinBtn" class="alt">Join a table</button><button type="button" id="bleCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Keep both phones awake and the app open while playing.</p></div></div>`,
+  showLobby(
+    `<div class="live-lobby"><small>Bluetooth · Offline</small><h3>${title}</h3><p class="live-status-text">Host a nearby table or join one without internet.</p><div class="live-actions"><button type="button" id="bleHostBtn" class="cta-primary">Host a table</button><button type="button" id="bleJoinBtn" class="alt">Join a table</button><button type="button" id="bleCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Keep both phones awake and the app open while playing.</p></div>`,
   );
 
   $("bleCancelBtn").onclick = () => {
+    playTap();
+    hapticTap();
     cleanupScan();
     clear();
     deps.onCancel();
   };
 
   $("bleHostBtn").onclick = async () => {
+    playTap();
+    hapticTap();
     const ready = await ensureBleReady("peripheral");
     if (epoch !== token) return;
     if (!ready.ok) return showBleError(ready.message, ready.reason, ready.canOpenSettings);
     const tableCode = String(Math.floor(10 + Math.random() * 90));
-    show(
-      `<div class="play"><div class="live-lobby"><small>Bluetooth · Hosting</small><h3>Hosting Table ${tableCode}</h3><p class="live-status-text">Nearby players can join</p><div id="bleCount" class="live-count">1 / ${maxSeats}</div><div class="live-actions">${multi ? '<button type="button" id="bleStartBtn" hidden>Start Game</button>' : ""}<button type="button" id="bleCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Keep both phones awake and the app open while playing.</p></div></div>`,
+    showLobby(
+      `<div class="live-lobby"><small>Bluetooth · Hosting</small><h3>Hosting Table ${tableCode}</h3><p class="live-status-text">Nearby players can join</p><div id="bleCount" class="live-count">1 / ${maxSeats}</div><div class="live-actions">${multi ? '<button type="button" id="bleStartBtn" class="cta-primary" hidden>Start Game</button>' : ""}<button type="button" id="bleCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Keep both phones awake and the app open while playing.</p></div>`,
     );
     $("bleCancelBtn").onclick = () => {
+      playTap();
+      hapticTap();
       clear();
       deps.onCancel();
     };
@@ -672,13 +716,17 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
   };
 
   $("bleJoinBtn").onclick = async () => {
+    playTap();
+    hapticTap();
     const ready = await ensureBleReady("central");
     if (epoch !== token) return;
     if (!ready.ok) return showBleError(ready.message, ready.reason, ready.canOpenSettings);
-    show(
-      `<div class="play"><div class="live-lobby"><small>Bluetooth · Scanning</small><h3>Join a table</h3><div class="live-spinner" aria-hidden="true"></div><div id="bleTableList" class="live-actions"></div><button type="button" id="bleCancelBtn" class="alt">Cancel</button><p class="live-privacy-note">Keep both phones awake and the app open while playing.</p></div></div>`,
+    showLobby(
+      `<div class="live-lobby"><small>Bluetooth · Scanning</small><h3>Join a table</h3><div class="live-spinner" aria-hidden="true"></div><div id="bleTableList" class="live-actions"></div><div class="live-actions"><button type="button" id="bleCancelBtn" class="alt">Cancel</button></div><p class="live-privacy-note">Keep both phones awake and the app open while playing.</p></div>`,
     );
     $("bleCancelBtn").onclick = () => {
+      playTap();
+      hapticTap();
       cleanupScan();
       clear();
       deps.onCancel();
@@ -690,13 +738,18 @@ export function bleRoom(id: string, seatsRequested: number, deps: LiveDeps) {
         if (!list) return;
         const btn = document.createElement("button");
         btn.type = "button";
+        btn.className = "cta-primary";
         btn.textContent = table.name;
         btn.onclick = async () => {
+          playTap();
+          hapticTap();
           cleanupScan();
-          show(
-            `<div class="play"><div class="live-lobby"><small>Bluetooth</small><h3>${table.name}</h3><div class="live-spinner" aria-hidden="true"></div><p class="live-status-text">Connecting…</p><button type="button" id="bleCancelBtn" class="alt">Cancel</button></div></div>`,
+          showLobby(
+            `<div class="live-lobby"><small>Bluetooth</small><h3>${table.name}</h3><div class="live-spinner" aria-hidden="true"></div><p class="live-status-text">Connecting…</p><div class="live-actions"><button type="button" id="bleCancelBtn" class="alt">Cancel</button></div></div>`,
           );
           $("bleCancelBtn").onclick = () => {
+            playTap();
+            hapticTap();
             clear();
             deps.onCancel();
           };

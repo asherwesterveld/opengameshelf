@@ -3,8 +3,13 @@ import { createElement } from "react";
 import { paths, gameAt } from "./pages";
 import { openSheet } from "./paper";
 import { OGS_COMPACT_LOCKUP_SVG, OGS_LOCKUP_SVG } from "./brand";
+import { GAME_REGISTRY, getGame } from "./games/registry";
 import {
-  GAME_LIST,
+  clearGameMenu,
+  getGameMenu,
+  registerGameMenu,
+} from "./shell/gameMenu";
+import {
   closeAllSheets,
   openOverflowSheet,
   openRulesSheet,
@@ -52,55 +57,9 @@ import { live, parseInvite } from "./shelf/webrtc";
 import { bleRoom, liveRoom } from "./shelf/live";
 import { parseLiveFragment, type LiveTransport } from "./transport/types";
 
-const titles: Record<string, string> = {
-  solo: "Green Light",
-  triplet: "Triplet",
-  duel: "Tide Vault",
-  orbit: "Orbit Lines",
-  veil: "Veil Run",
-  salvo: "Salvo Fleet",
-};
-
-const catalog: Record<string, [string, string, string]> = {
-  ...Object.fromEntries(
-    Object.entries(rules).map(([id, r]) => [id, [r.name, r.description, "◆"]]),
-  ),
-  race: [
-    "Snakes & Ladders",
-    "Roll to 36. Climb green ladders, slide down red snakes and bounce back on overshoots.",
-    "↗ ↘",
-  ],
-  dice: [
-    "High Five",
-    "Roll up to three times. Tap dice to hold them, then bank one row each turn. Scores follow seat order.",
-    "⚄ ⚁",
-  ],
-  sonar: [
-    "Echo Fleet",
-    "Find three hidden vessels. Each miss counts all ships in its row and column, including hits.",
-    "◉ ≋",
-  ],
-  trail: [
-    "Mine Trail",
-    "Cross from the top row to the bottom. Step to any adjacent tile. Numbers count nearby mines.",
-    "✳ ⋯",
-  ],
-  words: [
-    "Word Compass",
-    "Find a four-letter word in eight guesses. ↑ means later in the alphabet, ↓ earlier.",
-    "A ↔ Z",
-  ],
-  digits: [
-    "Dial Lock",
-    "Crack four digits in six guesses. ↑ means higher and ↓ lower. Repeats allowed.",
-    "0 ↔ 9",
-  ],
-  draft: [
-    "Twelve",
-    "Pick three cards per hand. Exactly 12 earns 10 points. Below 12 score one per pip above 5. Go over and score zero.",
-    "♣ 12",
-  ],
-};
+const catalog: Record<string, [string, string, string]> = Object.fromEntries(
+  GAME_REGISTRY.map((g) => [g.id, [g.title, g.rulesText, "◆"]]),
+);
 
 let shelfRendered = false;
 let activeTab: TabId = "library";
@@ -123,26 +82,34 @@ function syncTabChrome(inGame: boolean) {
 function enter(id: string, seed?: number) {
   const fromShelf = shelfRendered;
   shelfRendered = false;
+  clearGameMenu();
   closeAllSheets();
   syncTabChrome(true);
-  const title = titles[id] || catalog[id][0];
-  const gameDef = GAME_LIST.find((g) => g.id === id);
+  const gameDef = getGame(id);
+  const title = gameDef?.title || catalog[id]?.[0] || id;
   const rulesCopy =
-    catalog[id]?.[1] ||
+    gameDef?.rulesText ||
     gameDef?.desc ||
+    catalog[id]?.[1] ||
     "Play directly in your browser or by sharing encrypted links.";
   document.title = title + " · Open Game Shelf";
   document.body.dataset.gamePalette = gameDef?.palette || "gold";
   $("gameStripTitle").textContent = title;
-  const openRules = () => openRulesSheet(title, rulesCopy);
-  const openOverflow = () =>
+  const openRules = () => {
+    const override = getGameMenu();
+    openRulesSheet(override?.title || title, override?.rulesText || rulesCopy);
+  };
+  const openOverflow = () => {
+    const override = getGameMenu();
+    const activeTitle = override?.title || title;
     openOverflowSheet({
-      title,
-      printable: gameDef?.printable ?? true,
-      onNewGame: () => shellCallbacks.launchGame(id, "local"),
-      onPrint: () => openSheet(id, title, seed),
-      onBack: home,
+      title: activeTitle,
+      printable: override?.printable ?? gameDef?.printable ?? true,
+      onNewGame: override?.onNewGame ?? (() => shellCallbacks.launchGame(id, "local")),
+      onPrint: override?.onPrint ?? (() => openSheet(id, activeTitle, seed)),
+      onBack: override?.onBack ?? home,
     });
+  };
   $("rulesBtn").onclick = openRules;
   $("overflowBtn").onclick = openOverflow;
   const dRules = document.getElementById("desktopRules");
@@ -157,8 +124,12 @@ function enter(id: string, seed?: number) {
     dBack.onclick = home;
   }
   const paperBtn = $("paper");
-  paperBtn.hidden = false;
-  paperBtn.onclick = () => openSheet(id, title, seed);
+  paperBtn.hidden = !(gameDef?.printable ?? true);
+  paperBtn.onclick = () => {
+    const override = getGameMenu();
+    if (override?.onPrint) override.onPrint();
+    else openSheet(id, override?.title || title, seed);
+  };
   if (
     location.protocol === "file:" ||
     location.pathname.endsWith("portable.html")
@@ -174,7 +145,9 @@ function enter(id: string, seed?: number) {
 }
 
 function panel(id: string, mode: string) {
-  const [title, desc] = catalog[id];
+  const gameDef = getGame(id);
+  const title = gameDef?.title || catalog[id]?.[0] || id;
+  const desc = gameDef?.rulesText || catalog[id]?.[1] || "";
   show(
     `<div class=play><small>${mode}</small><h2>${title}</h2><p>${desc}</p><div id=panel></div><section id=send></section><div id=extra></div></div>`,
   );
@@ -191,8 +164,8 @@ function duel(
   } = {},
 ) {
   enter("duel");
-  show("<div class=play id=duelPanel></div>");
-  const r = createRoot($("duelPanel"));
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
   setRoot(r);
   r.render(createElement(Duel, { mode, ...props }));
 }
@@ -207,8 +180,8 @@ function salvo(
   } = {},
 ) {
   enter("salvo");
-  show("<div class=play id=salvoPanel></div>");
-  const r = createRoot($("salvoPanel"));
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
   setRoot(r);
   r.render(
     createElement(Salvo, {
@@ -223,8 +196,8 @@ function salvo(
 
 function expansion(id: "orbit" | "veil", level = 1) {
   enter(id);
-  show("<div id=expansion class=play></div>");
-  const r = createRoot($("expansion"));
+  show("<div class=play><div id=panel></div></div>");
+  const r = createRoot($("panel"));
   setRoot(r);
   r.render(
     createElement(Games, { id, level, onFinish: () => saves.finish(id) }),
@@ -239,6 +212,10 @@ function table(
   hand?: { dice: number[]; held: boolean[]; rolls: number },
 ) {
   enter(id);
+  registerGameMenu({
+    onNewGame: () =>
+      key ? table(id, "", pack(random(32)), seats) : table(id, "", null, seats),
+  });
   const token = bumpEpoch();
   panel(id, key ? "By message · encrypted" : "Pass & play");
   const r = createRoot($("panel"));
@@ -308,6 +285,9 @@ function table(
 
 function tableV2(id: string, fragment?: string, passphraseOverride?: string) {
   enter(id);
+  registerGameMenu({
+    onNewGame: () => tableV2(id),
+  });
   const token = bumpEpoch();
   panel(id, "By message · encrypted");
   const r = createRoot($("panel"));
@@ -468,6 +448,7 @@ const shellCallbacks: ShellCallbacks = {
     shelf();
   },
   launchGame(gameId, mode, seats = 2) {
+    clear();
     if (gameId === "car") {
       location.href = carJamEntry();
       return;
@@ -540,22 +521,24 @@ const shellCallbacks: ShellCallbacks = {
   openJoinFragment(fragment) {
     location.hash = fragment;
   },
-  rerender() {
-    if (shelfRendered) shelf();
+  rerender(opts) {
+    if (shelfRendered) shelf(opts);
   },
 };
 
-function shelf() {
+function shelf(opts?: { keepSheets?: boolean }) {
+  const scrollY = opts?.keepSheets ? window.scrollY : 0;
   shelfRendered = true;
   document.title = "Open Game Shelf";
   $("paper").hidden = true;
   $("err").textContent = "";
-  closeAllSheets();
+  if (!opts?.keepSheets) closeAllSheets();
   syncTabChrome(false);
   show("");
   if (activeTab === "library") renderLibraryTab(view, shellCallbacks);
   else if (activeTab === "shelf") renderShelfTab(view, shellCallbacks);
   else renderYouTab(view, shellCallbacks);
+  if (opts?.keepSheets && scrollY) window.scrollTo(0, scrollY);
 }
 
 for (const btn of document.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
@@ -582,8 +565,15 @@ function unlock(f: string) {
   const generic = f.startsWith("g1.");
   const token = epoch;
   show(
-    `<div class=play><small>Encrypted turn</small><h2>${generic ? "Open game" : "Triplet"}</h2><p>Ask your friend for the game key separately. Only open the latest turn.</p><label for=key>Game key</label><input id=key type=password autocomplete=off maxlength=43><button id=unlock>Open turn</button></div>`,
+    `<div class="play unlock-play"><small>Encrypted turn</small><h2>${generic ? "Open game" : "Triplet"}</h2><p>Ask your friend for the game key separately. Only open the latest turn.</p><div id=panel><div class=game-play-area><form id=passUnlockForm><label for=key>Game key</label><input id=key type=password autocomplete=off maxlength=43><button id=unlock type=button class=cta-primary>Open turn</button></form></div></div></div>`,
   );
+  const form = document.getElementById("passUnlockForm");
+  if (form) {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      $("unlock").click();
+    };
+  }
   $("unlock").onclick = async () => {
     try {
       const key = $<HTMLInputElement>("key").value.trim();

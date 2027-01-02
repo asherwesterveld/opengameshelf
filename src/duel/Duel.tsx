@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fresh, random, replay, seal, extend, type Log } from "./game";
 import { pack, receive, unpack } from "./mail";
 import {
@@ -10,8 +10,12 @@ import {
 } from "../crypto/envelope";
 import { shareBase } from "../platform";
 import { shareTurn } from "../share";
-import { PrivacyVeil } from "../components/PrivacyVeil";
+import { GameFrame } from "../components/GameFrame";
+import type { GameMenuConfig } from "../shell/gameMenu";
+import { playTap, playWin } from "../shell/sound";
+import { hapticTap } from "../shell/storage";
 import type { LiveTransport } from "../transport/types";
+import "./duel.css";
 
 type Props = {
   mode: "local" | "mail" | "live";
@@ -74,13 +78,36 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
     [shareStatus, setShareStatus] = useState("");
   const secrets = useRef<string[]>([]),
     active = useRef(false),
-    current = useRef<State | undefined>(undefined);
-  function update(next: State) {
+    current = useRef<State | undefined>(undefined),
+    onDoneRef = useRef(onDone);
+
+  onDoneRef.current = onDone;
+
+  const update = useCallback((next: State) => {
+    const wasDone = Boolean(current.current?.done);
     current.current = next;
     setState(next);
     setReady(false);
-    if (next.done) onDone?.();
-  }
+    if (next.done) {
+      if (!wasDone) playWin();
+      onDoneRef.current?.();
+    }
+  }, []);
+
+  const resetLiveState = useCallback(() => {
+    secrets.current = [];
+    current.current = undefined;
+    setOut("");
+    setShareStatus("");
+    setError("");
+    setReady(false);
+    if (host) {
+      void replay(fresh()).then(update);
+    } else {
+      setState(undefined);
+    }
+  }, [host, update]);
+
   useEffect(() => {
     active.current = true;
     let cancelled = false,
@@ -127,8 +154,12 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
           if (receiving || typeof data !== "string" || data.length > 1200)
             throw Error();
           receiving = true;
-          const raw = JSON.parse(data),
-            prev = current.current?.log;
+          const raw = JSON.parse(data);
+          if (raw && typeof raw === "object" && raw.type === "duel-reset") {
+            if (!cancelled && !failed) resetLiveState();
+            return;
+          }
+          const prev = current.current?.log;
           if (!prev && host) throw Error();
           const next = await extend(
             prev ?? { id: raw.id, m: [] },
@@ -150,8 +181,12 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
           if (receiving || typeof data !== "string" || data.length > 1200)
             throw Error();
           receiving = true;
-          const raw = JSON.parse(data),
-            prev = current.current?.log;
+          const raw = JSON.parse(data);
+          if (raw && typeof raw === "object" && raw.type === "duel-reset") {
+            if (!cancelled && !failed) resetLiveState();
+            return;
+          }
+          const prev = current.current?.log;
           if (!prev && host) throw Error();
           const next = await extend(
             prev ?? { id: raw.id, m: [] },
@@ -173,7 +208,7 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
       unsubTransport?.();
       if (channel) channel.onmessage = null;
     };
-  }, [live, channel, transport, host, fragment, unlockAttempt]);
+  }, [live, channel, transport, host, fragment, v2Mail, update, resetLiveState, unlockAttempt]);
   async function unlock() {
     setBusy(true);
     setError("");
@@ -201,6 +236,7 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
       setBusy(false);
     }
   }
+
   async function act(bid?: number) {
     if (!state || busy || out || state.done) return;
     setBusy(true);
@@ -276,51 +312,277 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
       setBusy(false);
     }
   }
+
+  const handleNewGame = useCallback(async () => {
+    playTap();
+    hapticTap();
+    if (live) {
+      resetLiveState();
+      try {
+        const msg = JSON.stringify({ type: "duel-reset" });
+        if (transport) {
+          await transport.send(msg);
+        } else if (channel?.readyState === "open") {
+          channel.send(msg);
+        }
+      } catch {
+        // ignore transport send errors on reset
+      }
+      return;
+    }
+    secrets.current = [];
+    setOut("");
+    setShareStatus("");
+    setError("");
+    setGameId("");
+    setReady(false);
+    if (legacyMail) {
+      setKey(random(32));
+    }
+    if (fragment) {
+      try {
+        history.replaceState(null, "", location.pathname);
+      } catch {
+        // ignore history errors
+      }
+    }
+    update(await replay(fresh()));
+  }, [live, resetLiveState, transport, channel, legacyMail, fragment, update]);
+
+  const menu = useMemo<GameMenuConfig>(
+    () => ({
+      title: "Tide Vault",
+      printable: true,
+      rulesText: v2Mail
+        ? "Six pearls each. Secretly bid 0–4 per tide. Both pay; high bid takes the stars (2, 3, 2). Ties carry forward; the last tie washes away. Send each new encrypted link back and forth in the same browser."
+        : mail
+          ? "Six pearls each. Secretly bid 0–4 per tide. Both pay; high bid takes the stars (2, 3, 2). Ties carry forward; the last tie washes away. Share the key once separately and keep the same browser."
+          : "Six pearls each. Secretly bid 0–4 per tide. Both pay; high bid takes the stars (2, 3, 2). Ties carry forward; the last tie washes away. Most stars wins, equal scores draw.",
+      onNewGame: () => void handleNewGame(),
+    }),
+    [v2Mail, mail, handleNewGame],
+  );
+
   const waiting = live && state?.player !== (host ? 0 : 1);
-  return (
-    <div className="play duel-play">
-      <small>
+  const modeLabel = local
+    ? "Pass & play"
+    : live
+      ? `Live · P${host ? 1 : 2}`
+      : v2Mail
+        ? "By message · v2"
+        : "By message";
+
+  const handleShare = async () => {
+    if (!out || !state) return;
+    playTap();
+    hapticTap();
+    const msg = state.done
+      ? "Tide Vault · Final result"
+      : `Tide Vault · Tide ${state.rounds.length + 1} · Your turn`;
+    const res = await shareTurn("Tide Vault", msg, out);
+    setShareStatus(
+      res === "copied"
+        ? "Link copied"
+        : res === "failed"
+          ? "Select and copy the link above"
+          : "",
+    );
+  };
+
+  const statusNode = state ? (
+    <div className="duel-scoreboard-pill" aria-label="Scores and pearls">
+      {state.scores.map((score, i) => {
+        const isActive = !state.done && !waiting && state.player === i;
+        const coins = state.coins[i];
+        return (
+          <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+            {i > 0 && <span className="duel-pill-vs">vs</span>}
+            <span
+              className={`duel-pill-player${isActive ? " active" : ""}`}
+              aria-label={`Player ${i + 1}: ${score} stars, ${coins} of ${TOTAL_PEARLS} pearls`}
+            >
+              <strong>P{i + 1}</strong>
+              <span>{score}★</span>
+              <span className="duel-pill-pearls" aria-hidden="true">
+                {coins}●
+              </span>
+            </span>
+          </span>
+        );
+      })}
+    </div>
+  ) : (
+    <span className="game-status-pill">
+      {live ? "Waiting for Player 1" : "Sealed bids"}
+    </span>
+  );
+
+  const tidesStrip = state ? (
+    <div className="duel-tides-strip" aria-label="Tide progress">
+      {TIDE_STARS.map((base, i) => {
+        const round = state.rounds[i];
+        const isCurrent = !state.done && state.rounds.length === i;
+        const label = round
+          ? round.a === round.b
+            ? `Tie (${round.a}/${round.b})`
+            : `P${round.a > round.b ? 1 : 2} +${round.pot}★`
+          : isCurrent
+            ? `Pot ${state.pot}★`
+            : `${base}★`;
+        return (
+          <div
+            key={i}
+            className={`duel-tide-chip${round ? " done" : isCurrent ? " current" : ""}`}
+          >
+            <b>T{i + 1}</b>
+            <span>{label}</span>
+          </div>
+        );
+      })}
+    </div>
+  ) : null;
+
+  let actionBar: React.ReactNode;
+  if (legacyMail && fragment && !state) {
+    actionBar = (
+      <button
+        id="unlock"
+        type="button"
+        className="cta-primary"
+        disabled={busy}
+        onClick={() => {
+          playTap();
+          hapticTap();
+          void unlock();
+        }}
+      >
+        Open turn
+      </button>
+    );
+  } else if (out) {
+    actionBar = (
+      <button
+        id="share"
+        type="button"
+        className="cta-primary"
+        onClick={() => void handleShare()}
+      >
+        {state?.done ? "Share result" : "Share turn"}
+      </button>
+    );
+  } else if (state?.done) {
+    actionBar = (
+      <button
+        id="again"
+        type="button"
+        className="cta-primary"
+        onClick={() => void handleNewGame()}
+      >
+        Play again
+      </button>
+    );
+  } else if (error) {
+    actionBar = (
+      <button
+        type="button"
+        className="cta-primary"
+        onClick={() => void handleNewGame()}
+      >
+        {live ? "Reset table" : "New game"}
+      </button>
+    );
+  } else if (live && !state && !host) {
+    actionBar = (
+      <button type="button" className="cta-primary" disabled>
+        Waiting for Player 1…
+      </button>
+    );
+  } else if (v2Mail && fragment && !state) {
+    actionBar = (
+      <button type="button" className="cta-primary" disabled>
+        Opening turn…
+      </button>
+    );
+  } else if (state && waiting) {
+    actionBar = (
+      <button type="button" className="cta-primary" disabled>
+        Waiting for Player {state.player + 1}…
+      </button>
+    );
+  } else if (state && state.phase >= 2) {
+    actionBar = (
+      <button
+        id={local ? "both" : "reveal"}
+        type="button"
+        className="cta-primary"
+        disabled={busy}
+        onClick={() => {
+          playTap();
+          hapticTap();
+          void act();
+        }}
+      >
         {local
-          ? "Pass & play"
-          : live
-            ? "Live nearby · Player " + (host ? 1 : 2)
-            : v2Mail
-              ? "By message · v2 encrypted"
-              : "By message · encrypted"}
-      </small>
-      <h2>Tide Vault</h2>
+          ? "Both ready · open bids"
+          : `Reveal locked bid (P${state.player + 1})`}
+      </button>
+    );
+  } else if (state && local && !ready) {
+    actionBar = (
+      <button
+        id="ready"
+        type="button"
+        className="cta-primary"
+        onClick={() => {
+          playTap();
+          hapticTap();
+          setReady(true);
+        }}
+      >
+        I’m Player {state.player + 1} · ready
+      </button>
+    );
+  } else if (state) {
+    const maxBid = Math.min(4, state.coins[state.player]);
+    actionBar = (
+      <>
+        <span className="duel-action-hint">
+          Tap a bid card (0–{maxBid}) to lock
+        </span>
+        <button
+          type="button"
+          className="alt"
+          disabled={busy}
+          onClick={() => void handleNewGame()}
+        >
+          New game
+        </button>
+      </>
+    );
+  } else {
+    actionBar = (
+      <button type="button" className="cta-primary" disabled>
+        Preparing table…
+      </button>
+    );
+  }
+
+  return (
+    <GameFrame
+      className="duel-frame"
+      status={statusNode}
+      statusExtra={tidesStrip}
+      modeLabel={modeLabel}
+      menu={menu}
+      actions={actionBar}
+    >
       {inApp && (
         <div className="salvo-banner" role="alert">
           In-app browser detected. Open this link in Safari or Chrome so your
           match keys stay saved.
         </div>
       )}
-      <details className="rules-disclosure">
-        <summary>How to play</summary>
-        <p>
-          Six pearls each. Secretly bid 0–4 per tide. Both pay; high bid takes
-          the stars (2, 3, 2). Ties carry forward; the last tie washes away. Most
-          stars wins, equal scores draw.
-        </p>
-        <p>
-          Friendly play only. Both bids lock before either opens. Players can
-          still abandon a round.
-        </p>
-        {v2Mail ? (
-          <p>
-            No manual key sharing needed. Send each new link back and forth in
-            the same browser profile so your private bid stays locked.
-          </p>
-        ) : (
-          mail && (
-            <p>
-              Send the key separately once. Use the same browser throughout:
-              clearing its storage loses pending bids. Exchange a link after
-              every lock and reveal, including the final result.
-            </p>
-          )
-        )}
-      </details>
+
       {legacyMail && (
         <div className="duel-mail-box">
           <label htmlFor="key">
@@ -330,21 +592,19 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
               type={fragment && !state ? "password" : "text"}
               autoComplete="off"
               spellCheck={false}
-              style={{ width: "100%", boxSizing: "border-box" }}
               value={key}
               readOnly={!fragment || !!state}
               onFocus={(e) => e.target.select()}
               onChange={(e) => setKey(e.target.value.trim())}
             />
           </label>
-          {fragment && !state && (
-            <button id="unlock" disabled={busy} onClick={unlock}>
-              Open turn
-            </button>
-          )}
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="duel-error" role="alert">
+          {error}
+        </p>
+      )}
       {needsPass && (
         <form
           className="turn-card group-list"
@@ -372,134 +632,181 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
           </div>
         </form>
       )}
+
       {live && !state && !host && (
-        <p role="status">Waiting for Player 1 to lock a bid…</p>
+        <div className="duel-stage-card">
+          <span className="duel-stage-seal" aria-hidden="true">
+            ◆
+          </span>
+          <h3 className="duel-stage-title">Waiting for Player 1</h3>
+          <p className="duel-stage-sub" role="status">
+            Player 1 is locking the opening bid…
+          </p>
+        </div>
       )}
+
+      {v2Mail && fragment && !state && !error && (
+        <div className="duel-stage-card">
+          <span className="duel-stage-seal" aria-hidden="true">
+            ◆
+          </span>
+          <h3 className="duel-stage-title">Opening turn…</h3>
+          <p className="duel-stage-sub" role="status">
+            Decrypting your Tide Vault envelope.
+          </p>
+        </div>
+      )}
+
       {state && (
         <>
-          <div className="duel-scores" aria-label="Scores and pearls">
-            {state.scores.map((score, i) => {
-              const isActive = !state.done && !waiting && state.player === i;
-              const coins = state.coins[i];
-              return (
-                <div
-                  key={i}
-                  className={`duel-score-card${isActive ? " active" : ""}`}
-                >
-                  <div className="duel-score-head">
-                    <strong>P{i + 1}</strong>
-                    <span className="duel-stars">{score} ★</span>
-                  </div>
-                  <div
-                    className="duel-pearls"
-                    aria-label={`${coins} of ${TOTAL_PEARLS} pearls remaining`}
-                  >
-                    {Array.from({ length: TOTAL_PEARLS }, (_, j) => (
-                      <span
-                        key={j}
-                        aria-hidden="true"
-                        className={j < coins ? "pearl on" : "pearl off"}
-                      >
-                        {j < coins ? "●" : "○"}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="duel-tides" aria-label="Tide progress">
-            {TIDE_STARS.map((base, i) => {
-              const round = state.rounds[i];
-              const isCurrent = !state.done && state.rounds.length === i;
-              const label = round
-                ? round.a === round.b
-                  ? `Tie (${round.a}/${round.b})`
-                  : `P${round.a > round.b ? 1 : 2} +${round.pot}★ (${round.a}/${round.b})`
-                : isCurrent
-                  ? `Pot: ${state.pot}★`
-                  : `${base}★`;
-              return (
-                <div
-                  key={i}
-                  className={`duel-tide${round ? " done" : isCurrent ? " current" : ""}`}
-                >
-                  <small>Tide {i + 1}</small>
-                  <span>{label}</span>
-                </div>
-              );
-            })}
-          </div>
           {state.done ? (
             <div className="duel-result-card">
+              <span className="duel-stage-seal" aria-hidden="true">
+                ★
+              </span>
               <h3 id="duelResult" role="status">
                 {state.scores[0] === state.scores[1]
                   ? "Draw"
                   : `Player ${state.scores[0] > state.scores[1] ? 1 : 2} wins!`}
               </h3>
-              {local && (
-                <button
-                  id="again"
-                  onClick={async () => update(await replay(fresh()))}
-                >
-                  Play again
-                </button>
-              )}
+              <div className="duel-result-summary">
+                <span>
+                  P1: <strong>{state.scores[0]} ★</strong>
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  P2: <strong>{state.scores[1]} ★</strong>
+                </span>
+              </div>
+              <div className="duel-result-tides">
+                {state.rounds.map((r, i) => (
+                  <div key={i} className="duel-result-tide">
+                    <span>Tide {i + 1}</span>
+                    <strong>
+                      {r.a} vs {r.b}
+                    </strong>
+                    <span>
+                      {r.a === r.b
+                        ? "Tie"
+                        : `P${r.a > r.b ? 1 : 2} +${r.pot}★`}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
-            <>
-              <h3>
-                Tide {state.rounds.length + 1} / 3 · {state.pot} ★
-              </h3>
-              {!out &&
-                !error &&
-                (waiting ? (
-                  <p role="status">
-                    Waiting for Player {state.player + 1} to{" "}
-                    {state.phase < 2 ? "lock" : "reveal"}…
-                  </p>
-                ) : state.phase >= 2 ? (
-                  <button
-                    id={local ? "both" : "reveal"}
-                    disabled={busy}
-                    onClick={() => act()}
-                  >
-                    {local
-                      ? "Both ready · open bids"
-                      : `Player ${state.player + 1} · reveal locked bid`}
-                  </button>
-                ) : local && !ready ? (
-                  <PrivacyVeil
-                    playerNumber={state.player + 1}
-                    buttonId="ready"
-                    onReady={() => setReady(true)}
-                  />
-                ) : (
-                  <>
-                    <p>Player {state.player + 1} · tap to lock your bid</p>
-                    <div className="duel-bids">
-                      {Array.from(
-                        { length: 1 + Math.min(4, state.coins[state.player]) },
-                        (_, n) => (
-                          <button
-                            key={n}
-                            id={"bid" + n}
-                            className="duel-bid-card"
-                            disabled={busy}
-                            onClick={() => act(n)}
-                          >
-                            <span className="duel-bid-num">{n}</span>
-                            <span className="duel-bid-dots" aria-hidden="true">
-                              {n === 0 ? "–" : "●".repeat(n)}
-                            </span>
-                          </button>
-                        ),
-                      )}
+            !out &&
+            !error &&
+            (waiting ? (
+              <div className="duel-stage-card">
+                <span className="duel-stage-seal" aria-hidden="true">
+                  ◆
+                </span>
+                <h3 className="duel-stage-title">
+                  Tide {state.rounds.length + 1} of 3
+                </h3>
+                <p className="duel-stage-sub" role="status">
+                  Waiting for Player {state.player + 1} to{" "}
+                  {state.phase < 2 ? "lock a bid" : "reveal"}…
+                </p>
+              </div>
+            ) : state.phase >= 2 ? (
+              <div className="duel-stage-card">
+                <span className="duel-stage-seal" aria-hidden="true">
+                  ◆
+                </span>
+                <h3 className="duel-stage-title">
+                  Tide {state.rounds.length + 1} · {state.pot} ★ at stake
+                </h3>
+                <div className="duel-locked-pair">
+                  <span className="duel-locked-badge">◆ P1 sealed</span>
+                  <span className="duel-locked-badge">◆ P2 sealed</span>
+                </div>
+                <p className="duel-stage-sub">
+                  {local
+                    ? "Both bids are locked. Open them together to award the stars."
+                    : `Player ${state.player + 1}, tap below to reveal your locked bid.`}
+                </p>
+              </div>
+            ) : local && !ready ? (
+              <div
+                className="privacy-veil"
+                role="region"
+                aria-label={`Pass device to Player ${state.player + 1}`}
+              >
+                <span aria-hidden="true" className="privacy-veil-seal">
+                  ◇
+                </span>
+                <p role="status" className="privacy-veil-title">
+                  Pass phone to Player {state.player + 1}
+                </p>
+                <p className="privacy-veil-sub">Other player, look away.</p>
+              </div>
+            ) : (
+              <div className="duel-bid-panel">
+                <div className="duel-bid-head">
+                  <div>
+                    <div className="duel-bid-kicker">
+                      Tide {state.rounds.length + 1} of 3
                     </div>
-                  </>
-                ))}
-            </>
+                    <h3 className="duel-bid-title">
+                      Player {state.player + 1} · Lock bid
+                    </h3>
+                  </div>
+                  <span className="duel-pot-pill">{state.pot} ★</span>
+                </div>
+
+                <div
+                  className="duel-pearl-bank"
+                  aria-label={`${state.coins[state.player]} of ${TOTAL_PEARLS} pearls remaining`}
+                >
+                  <span>Pearls left</span>
+                  <span className="duel-pearl-dots" aria-hidden="true">
+                    {Array.from({ length: TOTAL_PEARLS }, (_, j) => (
+                      <span
+                        key={j}
+                        className={
+                          j < state.coins[state.player] ? "on" : "off"
+                        }
+                      >
+                        {j < state.coins[state.player] ? "●" : "○"}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+
+                <div className="duel-bids" role="group" aria-label="Choose bid">
+                  {Array.from(
+                    { length: 1 + Math.min(4, state.coins[state.player]) },
+                    (_, n) => (
+                      <button
+                        key={n}
+                        id={"bid" + n}
+                        type="button"
+                        className="duel-bid-card"
+                        disabled={busy}
+                        onClick={() => {
+                          playTap();
+                          hapticTap();
+                          void act(n);
+                        }}
+                      >
+                        <span className="duel-bid-num">{n}</span>
+                        <span className="duel-bid-dots" aria-hidden="true">
+                          {n === 0 ? "–" : "●".repeat(n)}
+                        </span>
+                      </button>
+                    ),
+                  )}
+                </div>
+
+                <p className="duel-bid-hint">
+                  Both players pay their bid. High bid wins {state.pot}★.
+                </p>
+              </div>
+            ))
           )}
+
           {out && (
             <div className="duel-share-box">
               <label htmlFor="out">
@@ -507,39 +814,21 @@ export default function Duel({ mode, host, channel, transport, fragment, onDone 
                 {state.player + 1}
               </label>
               <textarea
-                style={{ width: "100%", boxSizing: "border-box" }}
                 id="out"
                 value={out}
                 readOnly
                 rows={3}
                 onFocus={(e) => e.target.select()}
               />
-              <div className="row">
-                <button
-                  type="button"
-                  className="alt"
-                  onClick={async () => {
-                    const msg = state.done
-                      ? "Tide Vault · Final result"
-                      : `Tide Vault · Tide ${state.rounds.length + 1} · Your turn`;
-                    const res = await shareTurn("Tide Vault", msg, out);
-                    setShareStatus(
-                      res === "copied"
-                        ? "Link copied"
-                        : res === "failed"
-                          ? "Select and copy the link above"
-                          : "",
-                    );
-                  }}
-                >
-                  Share / Copy link
-                </button>
-                {shareStatus && <small role="status">{shareStatus}</small>}
-              </div>
+              {shareStatus && (
+                <small className="duel-share-note" role="status">
+                  {shareStatus}
+                </small>
+              )}
             </div>
           )}
         </>
       )}
-    </div>
+    </GameFrame>
   );
 }

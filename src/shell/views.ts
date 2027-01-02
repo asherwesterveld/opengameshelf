@@ -1,4 +1,10 @@
 import { cardArt, heroArt } from "../library/art.js";
+import {
+  GAME_REGISTRY,
+  RESUMABLE_GAME_IDS,
+  getGame,
+  type GameRegistryEntry,
+} from "../games/registry";
 import { available, daily, modes } from "../engine/play";
 import { parked, slot as carJamSlot } from "../carjam/parking";
 import { carJamEntry, native } from "../platform";
@@ -19,273 +25,11 @@ import {
 
 export type TabId = "library" | "shelf" | "you";
 
-export type GameDef = {
-  id: string;
-  artKey: string;
-  action: string;
-  title: string;
-  category: string;
-  playersLabel: string;
-  seats: number[];
-  palette:
-    | "olive"
-    | "teal"
-    | "rust"
-    | "gold"
-    | "plum"
-    | "slate"
-    | "crimson"
-    | "lavender";
-  desc: string;
-  printable?: boolean;
-  aliases?: string;
-  launchModes: ("solo" | "local" | "mail" | "live" | "ble")[];
-};
+export type GameDef = GameRegistryEntry;
 
-// Balanced 8-palette assignment (2 games per palette):
-// Olive: Green Light, Pebble Banks | Teal: Echo Fleet, Tide Vault
-// Rust: Triplet, Mine Trail        | Gold: High Five, Snakes & Ladders
-// Plum: Twelve, Edge Market        | Slate: Dial Lock, Salvo Fleet
-// Crimson: Car Jam, Word Compass   | Lavender: Orbit Lines, Veil Run
-export const GAME_LIST: readonly GameDef[] = [
-  {
-    id: "dice",
-    artKey: "dice",
-    action: "dice",
-    title: "High Five",
-    category: "Dice",
-    playersLabel: "2–4P",
-    seats: [2, 3, 4],
-    palette: "gold",
-    desc: "Roll up to three times. Hold dice and bank one row each turn. Includes Quick (6) and Classic (13).",
-    printable: true,
-    aliases: "yahtzee dice scorecard",
-    launchModes: ["local", "mail", "live"],
-  },
-  {
-    id: "car",
-    artKey: "car-jam",
-    action: "a",
-    title: "Car Jam",
-    category: "Puzzle",
-    playersLabel: "Solo",
-    seats: [1],
-    palette: "crimson",
-    desc: "Slide vehicles on a 6×6 grid to free the target car. Includes QR cards & print studio.",
-    printable: true,
-    aliases: "rush hour traffic puzzle",
-    launchModes: ["solo"],
-  },
-  {
-    id: "draft",
-    artKey: "draft",
-    action: "draft",
-    title: "Twelve",
-    category: "Numbers",
-    playersLabel: "Solo",
-    seats: [1],
-    palette: "plum",
-    desc: "Pick three cards per hand. Hit exactly 12 for 10 points without busting.",
-    printable: true,
-    aliases: "daily sum cards",
-    launchModes: ["solo"],
-  },
-  {
-    id: "sonar",
-    artKey: "sonar",
-    action: "sonar",
-    title: "Echo Fleet",
-    category: "Logic",
-    playersLabel: "Solo",
-    seats: [1],
-    palette: "teal",
-    desc: "Find three hidden vessels using row and column sonar echoes.",
-    printable: true,
-    aliases: "daily battleship sonar",
-    launchModes: ["solo"],
-  },
-  {
-    id: "triplet",
-    artKey: "triplet",
-    action: "local",
-    title: "Triplet",
-    category: "Strategy",
-    playersLabel: "2P",
-    seats: [2],
-    palette: "rust",
-    desc: "Claim three in a row on a 4×4 board. Diagonals count.",
-    printable: true,
-    aliases: "tic tac toe three",
-    launchModes: ["local", "mail", "live"],
-  },
-  {
-    id: "race",
-    artKey: "race",
-    action: "race",
-    title: "Snakes & Ladders",
-    category: "Classic",
-    playersLabel: "2–4P",
-    seats: [2, 3, 4],
-    palette: "gold",
-    desc: "36-space race across ladders and snakes with bounce-back overshoots.",
-    printable: true,
-    aliases: "chutes race board",
-    launchModes: ["local", "mail", "live"],
-  },
-  {
-    id: "duel",
-    artKey: "tide-vault",
-    action: "duel",
-    title: "Tide Vault",
-    category: "Bluffing",
-    playersLabel: "2P",
-    seats: [2],
-    palette: "teal",
-    desc: "Spend six pearls over three hidden bidding rounds. Both lock before revealing.",
-    printable: true,
-    aliases: "pearls bid auction",
-    launchModes: ["local", "mail", "live"],
-  },
-  {
-    id: "salvo",
-    artKey: "salvo",
-    action: "salvo",
-    title: "Salvo Fleet",
-    category: "Strategy",
-    playersLabel: "2P",
-    seats: [2],
-    palette: "slate",
-    desc: "Hide your 6×6 fleet and trade encrypted salvos by message or pass & play.",
-    aliases: "naval battleship salvo",
-    launchModes: ["local", "mail", "live"],
-  },
-  {
-    id: "pebbles",
-    artKey: "pebbles",
-    action: "pebbles",
-    title: "Pebble Banks",
-    category: "Strategy",
-    playersLabel: "2P",
-    seats: [2],
-    palette: "olive",
-    desc: "Take stones from one bank each turn. Take the last stone to win.",
-    printable: true,
-    aliases: "nim mancala stones",
-    launchModes: ["local", "mail", "live"],
-  },
-  {
-    id: "edges",
-    artKey: "edges",
-    action: "edges",
-    title: "Edge Market",
-    category: "Drafting",
-    playersLabel: "2P",
-    seats: [2],
-    palette: "plum",
-    desc: "Claim a card from either end of the row. Highest total wins.",
-    printable: true,
-    aliases: "cards trade draft",
-    launchModes: ["local", "mail", "live"],
-  },
-  {
-    id: "solo",
-    artKey: "green-light",
-    action: "solo",
-    title: "Green Light",
-    category: "Puzzle",
-    playersLabel: "Solo",
-    seats: [1],
-    palette: "olive",
-    desc: "Turn every light green in as few moves as possible across 6 junctions.",
-    printable: true,
-    aliases: "lights out switches",
-    launchModes: ["solo"],
-  },
-  {
-    id: "trail",
-    artKey: "trail",
-    action: "trail",
-    title: "Mine Trail",
-    category: "Logic",
-    playersLabel: "Solo",
-    seats: [1],
-    palette: "rust",
-    desc: "Cross from the top row to the bottom while dodging hidden mines.",
-    printable: true,
-    aliases: "minesweeper sweep",
-    launchModes: ["solo"],
-  },
-  {
-    id: "words",
-    artKey: "words",
-    action: "words",
-    title: "Word Compass",
-    category: "Word",
-    playersLabel: "Solo",
-    seats: [1],
-    palette: "crimson",
-    desc: "Find the 4-letter word in eight guesses with directional alphabet hints.",
-    printable: true,
-    aliases: "letters spelling wordle",
-    launchModes: ["solo"],
-  },
-  {
-    id: "digits",
-    artKey: "digits",
-    action: "digits",
-    title: "Dial Lock",
-    category: "Logic",
-    playersLabel: "Solo",
-    seats: [1],
-    palette: "slate",
-    desc: "Crack four digits in six guesses with higher/lower feedback.",
-    printable: true,
-    aliases: "mastermind code safe",
-    launchModes: ["solo"],
-  },
-  {
-    id: "orbit",
-    artKey: "orbit",
-    action: "orbit",
-    title: "Orbit Lines",
-    category: "Puzzle",
-    playersLabel: "Solo",
-    seats: [1],
-    palette: "lavender",
-    desc: "Connect constellation paths across four challenges with shareable results.",
-    printable: true,
-    aliases: "stars space",
-    launchModes: ["solo"],
-  },
-  {
-    id: "veil",
-    artKey: "veil",
-    action: "veil",
-    title: "Veil Run",
-    category: "Strategy",
-    playersLabel: "2P",
-    seats: [2],
-    palette: "lavender",
-    desc: "Six-leg hidden-route duel. Pass the phone before setting traps.",
-    printable: true,
-    aliases: "traps hidden route",
-    launchModes: ["local"],
-  },
-];
+export const GAME_LIST: readonly GameDef[] = GAME_REGISTRY;
 
-const RESUMABLE_IDS = [
-  "solo",
-  "triplet",
-  "race",
-  "dice",
-  "pebbles",
-  "edges",
-  "sonar",
-  "trail",
-  "words",
-  "digits",
-  "draft",
-];
+const RESUMABLE_IDS = RESUMABLE_GAME_IDS;
 
 let toastTimer: number | null = null;
 let pendingDiscard: { id: string; commit: () => void } | null = null;
@@ -398,7 +142,7 @@ function openModalSheet(sheetId: string) {
 }
 
 function gameById(id: string): GameDef | undefined {
-  return GAME_LIST.find((g) => g.id === id);
+  return getGame(id);
 }
 
 export type ShellCallbacks = {
@@ -411,14 +155,14 @@ export type ShellCallbacks = {
   resumeGame: (gameId: string, data: Record<string, unknown>) => void;
   openDaily: () => void;
   openJoinFragment: (fragment: string) => void;
-  rerender: () => void;
+  rerender: (opts?: { keepSheets?: boolean }) => void;
 };
 
 function renderCompactCard(
   g: GameDef,
   favs: Set<string>,
   onOpen: () => void,
-  onToggleFav: () => void,
+  onToggleFav: (btn: HTMLButtonElement, card: HTMLElement) => void,
 ): HTMLElement {
   const isFav = favs.has(g.id);
   const card = document.createElement("article");
@@ -429,7 +173,7 @@ function renderCompactCard(
   favBtn.onclick = (e) => {
     e.stopPropagation();
     hapticTap();
-    onToggleFav();
+    onToggleFav(favBtn, card);
   };
   card.onclick = () => {
     hapticTap();
@@ -471,7 +215,7 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
   const prefs = readLibraryPrefs();
   const favSet = new Set(prefs.favorites);
   const sheet = $("launchSheet");
-  const hasSeats = g.id === "race" || g.id === "dice";
+  const hasSeats = g.hasSeats;
   const seatHtml = hasSeats
     ? `<div class="sheet-field"><label for="launchSeats">Players</label><select id="launchSeats"><option value="2">2 players</option><option value="3">3 players</option><option value="4">4 players</option></select></div>`
     : "";
@@ -512,7 +256,34 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
     const on = p.favorites.includes(g.id);
     $("launchFavBtn").textContent = on ? "★" : "☆";
     $("launchFavBtn").setAttribute("aria-pressed", String(on));
+    const shelfGrid = document.getElementById("shelfCards");
+    if (shelfGrid) {
+      const card = shelfGrid.querySelector<HTMLElement>(`.ogs-card[data-game="${g.id}"]`);
+      if (card) {
+        if (p.favoritesOnly && !on) {
+          card.remove();
+          const remaining = shelfGrid.querySelectorAll(".ogs-card").length;
+          const countEl = document.getElementById("shelfCount");
+          if (countEl) countEl.textContent = `${remaining} ${remaining === 1 ? "game" : "games"}`;
+          const emptyEl = document.getElementById("shelfEmpty");
+          if (remaining === 0) {
+            shelfGrid.hidden = true;
+            if (emptyEl) emptyEl.hidden = false;
+          }
+        } else {
+          const favBtn = card.querySelector<HTMLButtonElement>(".ogs-fav-btn");
+          if (favBtn) {
+            favBtn.setAttribute("aria-pressed", String(on));
+            favBtn.textContent = on ? "★" : "☆";
+            favBtn.setAttribute("aria-label", `${on ? "Remove" : "Favorite"} ${g.title}`);
+          }
+        }
+      }
+      return;
+    }
+    const scrollY = window.scrollY;
     cb.rerender();
+    window.scrollTo(0, scrollY);
   };
 
   for (const btn of sheet.querySelectorAll<HTMLButtonElement>("[data-launch-mode]")) {
@@ -566,21 +337,21 @@ function openFilterSheet(cb: ShellCallbacks) {
       p.favoritesOnly = !p.favoritesOnly;
       saveLibraryPrefs(p);
       renderSheet();
-      cb.rerender();
+      cb.rerender({ keepSheets: true });
     };
     $<HTMLSelectElement>("sheetCategory").onchange = (e) => {
       const p = readLibraryPrefs();
       p.category = (e.target as HTMLSelectElement).value;
       saveLibraryPrefs(p);
       renderSheet();
-      cb.rerender();
+      cb.rerender({ keepSheets: true });
     };
     $<HTMLSelectElement>("sheetPlayers").onchange = (e) => {
       const p = readLibraryPrefs();
       p.players = (e.target as HTMLSelectElement).value;
       saveLibraryPrefs(p);
       renderSheet();
-      cb.rerender();
+      cb.rerender({ keepSheets: true });
     };
     $("sheetClearBtn").onclick = () => {
       const p = readLibraryPrefs();
@@ -589,7 +360,7 @@ function openFilterSheet(cb: ShellCallbacks) {
       p.players = "";
       saveLibraryPrefs(p);
       renderSheet();
-      cb.rerender();
+      cb.rerender({ keepSheets: true });
     };
     $("sheetApplyBtn").onclick = closeAllSheets;
   };
@@ -697,26 +468,37 @@ export function renderLibraryTab(container: HTMLElement, cb: ShellCallbacks) {
   wrap.append(savesSec);
 
   const favSec = document.createElement("section");
-  favSec.innerHTML = `<div class="section-head"><h2>Favorites</h2><span class="count-pill">${favGames.length}</span></div>`;
+  favSec.innerHTML = `<div class="section-head"><h2>Favorites</h2><span id="libFavCount" class="count-pill">${favGames.length}</span></div>`;
+  const favEmptyHtml = `<div class="empty-card"><p>Star your favorite games on the Shelf for quick access here.</p></div>`;
   if (favGames.length === 0) {
-    favSec.insertAdjacentHTML(
-      "beforeend",
-      `<div class="empty-card"><p>Star your favorite games on the Shelf for quick access here.</p></div>`,
-    );
+    favSec.insertAdjacentHTML("beforeend", favEmptyHtml);
   } else {
     const grid = document.createElement("div");
     grid.className = "ogs-grid";
+    grid.id = "libFavGrid";
     for (const g of favGames) {
       grid.append(
         renderCompactCard(
           g,
           favSet,
           () => openLaunchSheet(g, cb),
-          () => {
+          (_btn, card) => {
             const p = readLibraryPrefs();
             p.favorites = p.favorites.filter((id) => id !== g.id);
             saveLibraryPrefs(p);
-            cb.rerender();
+            const nextCard = card.nextElementSibling as HTMLElement | null;
+            const prevCard = card.previousElementSibling as HTMLElement | null;
+            card.remove();
+            const remaining = grid.querySelectorAll(".ogs-card").length;
+            const countEl = document.getElementById("libFavCount");
+            if (countEl) countEl.textContent = String(remaining);
+            if (remaining === 0) {
+              grid.remove();
+              favSec.insertAdjacentHTML("beforeend", favEmptyHtml);
+              document.getElementById("libJoinBtn")?.focus();
+            } else {
+              (nextCard || prevCard)?.querySelector<HTMLButtonElement>(".ogs-fav-btn")?.focus();
+            }
           },
         ),
       );
@@ -805,9 +587,61 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
       ${sheetActive || prefs.mode !== "all" || prefs.q ? '<button type="button" id="shelfClearAll" class="link-gold">Clear filters</button>' : ""}
     </div>
     <div id="shelfCards" class="ogs-grid"></div>
+    <div id="shelfEmpty" class="empty-card" hidden><p>No games match your filters.</p></div>
   `;
 
   container.replaceChildren(wrap);
+
+  const grid = $("shelfCards");
+  const emptyEl = $("shelfEmpty");
+  const shelfCount = $("shelfCount");
+
+  const toggleShelfFav = (g: GameDef, btn: HTMLButtonElement, card: HTMLElement) => {
+    const p = readLibraryPrefs();
+    const isFav = !p.favorites.includes(g.id);
+    p.favorites = isFav
+      ? [...p.favorites, g.id]
+      : p.favorites.filter((id) => id !== g.id);
+    saveLibraryPrefs(p);
+    btn.setAttribute("aria-pressed", String(isFav));
+    btn.textContent = isFav ? "★" : "☆";
+    btn.setAttribute("aria-label", `${isFav ? "Remove" : "Favorite"} ${g.title}`);
+    if (p.favoritesOnly && !isFav) {
+      const nextCard = card.nextElementSibling as HTMLElement | null;
+      const prevCard = card.previousElementSibling as HTMLElement | null;
+      card.remove();
+      const remaining = grid.querySelectorAll(".ogs-card").length;
+      shelfCount.textContent = `${remaining} ${remaining === 1 ? "game" : "games"}`;
+      if (remaining === 0) {
+        grid.hidden = true;
+        emptyEl.hidden = false;
+      } else {
+        (nextCard || prevCard)?.querySelector<HTMLButtonElement>(".ogs-fav-btn")?.focus();
+      }
+    }
+  };
+
+  const renderShelfCards = (list: GameDef[], favs: Set<string>) => {
+    shelfCount.textContent = `${list.length} ${list.length === 1 ? "game" : "games"}`;
+    grid.replaceChildren();
+    if (list.length === 0) {
+      grid.hidden = true;
+      emptyEl.hidden = false;
+      return;
+    }
+    grid.hidden = false;
+    emptyEl.hidden = true;
+    for (const g of list) {
+      grid.append(
+        renderCompactCard(
+          g,
+          favs,
+          () => openLaunchSheet(g, cb),
+          (btn, card) => toggleShelfFav(g, btn, card),
+        ),
+      );
+    }
+  };
 
   const searchInput = $<HTMLInputElement>("shelfSearch");
   searchInput.value = prefs.q;
@@ -815,27 +649,7 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
     const p = readLibraryPrefs();
     p.q = searchInput.value;
     saveLibraryPrefs(p);
-    const list = getFilteredGames(p);
-    $("shelfCount").textContent = `${list.length} ${list.length === 1 ? "game" : "games"}`;
-    const grid = $("shelfCards");
-    grid.replaceChildren();
-    for (const g of list) {
-      grid.append(
-        renderCompactCard(
-          g,
-          new Set(p.favorites),
-          () => openLaunchSheet(g, cb),
-          () => {
-            const np = readLibraryPrefs();
-            np.favorites = np.favorites.includes(g.id)
-              ? np.favorites.filter((id) => id !== g.id)
-              : [...np.favorites, g.id];
-            saveLibraryPrefs(np);
-            cb.rerender();
-          },
-        ),
-      );
-    }
+    renderShelfCards(getFilteredGames(p), new Set(p.favorites));
   };
 
   $("dailyStrip").onclick = cb.openDaily;
@@ -862,28 +676,7 @@ export function renderShelfTab(container: HTMLElement, cb: ShellCallbacks) {
     };
   }
 
-  const grid = $("shelfCards");
-  if (filtered.length === 0) {
-    grid.outerHTML = `<div class="empty-card"><p>No games match your filters.</p></div>`;
-  } else {
-    for (const g of filtered) {
-      grid.append(
-        renderCompactCard(
-          g,
-          favSet,
-          () => openLaunchSheet(g, cb),
-          () => {
-            const p = readLibraryPrefs();
-            p.favorites = p.favorites.includes(g.id)
-              ? p.favorites.filter((id) => id !== g.id)
-              : [...p.favorites, g.id];
-            saveLibraryPrefs(p);
-            cb.rerender();
-          },
-        ),
-      );
-    }
-  }
+  renderShelfCards(filtered, favSet);
 }
 
 export function renderYouTab(container: HTMLElement, cb: ShellCallbacks) {

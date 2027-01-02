@@ -3,6 +3,8 @@ import type { LiveTransport } from "../transport/types";
 import { shareBase } from "../platform";
 import { canShare, shareTurn } from "../share";
 import { journal } from "../resume";
+import { ensureSlot, placeInActionBar } from "../shell/gameDom";
+import { clearGameMenu } from "../shell/gameMenu";
 
 export const saves = journal();
 
@@ -52,6 +54,7 @@ export function fail(s: string) {
 
 export function clear() {
   (document.querySelector("dialog.paper-dialog[open]") as HTMLDialogElement | null)?.close();
+  clearGameMenu();
   epoch++;
   if (channel) {
     channel.onclose =
@@ -86,9 +89,12 @@ export function link(fragment: string): string {
 export function rematch(again: () => void) {
   const btn = document.createElement("button");
   btn.id = "rematch";
+  btn.className = "cta-primary";
   btn.textContent = "Play again";
   btn.onclick = again;
-  $("extra").append(btn);
+  if (!placeInActionBar(btn)) {
+    ensureSlot("extra").append(btn);
+  }
 }
 
 export function keyButton() {
@@ -111,7 +117,7 @@ export function keyButton() {
 
 export function output(text: string, label = "Share result") {
   const hasShare = canShare();
-  $("send").innerHTML =
+  ensureSlot("send").innerHTML =
     `<label for=out>${label}</label><textarea readonly id=out rows=3></textarea><div class=row>${hasShare ? "<button id=share>Share…</button><button id=copy class=alt>Copy</button>" : "<button id=copy>Copy</button>"}</div>`;
   $<HTMLTextAreaElement>("out").value = text;
   $("copy").onclick = async () => {

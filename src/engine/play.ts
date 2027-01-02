@@ -1,4 +1,5 @@
 import { match } from "./games";
+import { getGame } from "../games/registry";
 // A tiny public-information rules contract: one digit per action, no DOM, clock or network.
 type State = { board: number[]; totals: number[] };
 type Rule = {
@@ -12,7 +13,7 @@ type Rule = {
 export const rules: Record<string, Rule> = {
   pebbles: {
     bank: true,
-    name: "Pebble Banks",
+    name: getGame("pebbles")!.title,
     description:
       "Take any number of stones from one bank. Take the last stone to win.",
     start: [1, 2, 3],
@@ -29,7 +30,7 @@ export const rules: Record<string, Rule> = {
     },
   },
   edges: {
-    name: "Edge Market",
+    name: getGame("edges")!.title,
     description:
       "Take a card from either end. The highest total after eight picks wins.",
     start: [2, 7, 8, 1, 3, 6, 5, 4],

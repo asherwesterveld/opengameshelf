@@ -1,4 +1,5 @@
 import { play as match, rules } from "./engine/play";
+import { getGame } from "./games/registry";
 type StoragePort = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const prefix = "ogs:local:v1:";
 function int(n: unknown, min: number, max: number): n is number {
@@ -28,7 +29,7 @@ const solvable4x4 = (() => {
 })();
 
 function valid(id: string, raw: unknown) {
-  if (!raw || typeof raw !== "object") return false;
+  if (!raw || typeof raw !== "object" || !getGame(id)?.resumable) return false;
   const v = raw as Record<string, unknown>;
   if (Object.hasOwn(rules, id))
     return (

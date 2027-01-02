@@ -1,9 +1,14 @@
+import "./games.css";
 import { picker, puzzles } from "../paperData";
 import { sonar, trail, draft, hints } from "../engine/games";
 import { daily, record } from "../engine/play";
 import { WORDS } from "../engine/words";
+import { canShare, shareTurn } from "../share";
+import { mountGameShell } from "../shell/gameDom";
+import { registerGameMenu } from "../shell/gameMenu";
 import { playTap, playWin } from "../shell/sound";
-import { $, checkpoint, fail, grid, link, output, saves, show } from "./dom";
+import { hapticTap } from "../shell/storage";
+import { $, checkpoint, fail, grid, link, output, saves } from "./dom";
 
 export const streakKey = "ogs:daily:v1";
 
@@ -26,24 +31,119 @@ export function streak(): Streak | null {
   return null;
 }
 
+function shareOrCopyText(btn: HTMLButtonElement, getText: () => string) {
+  const text = getText().trim();
+  if (!text) return;
+  if (canShare()) {
+    const lines = text.split("\n");
+    const lastLine = lines[lines.length - 1];
+    if (/^https?:\/\//.test(text) && !text.includes("\n")) {
+      void shareTurn(document.title, "", text);
+      return;
+    }
+    if (/^https?:\/\//.test(lastLine)) {
+      lines.pop();
+      void shareTurn(document.title, lines.join("\n"), lastLine);
+      return;
+    }
+    void shareTurn(document.title, text, "");
+    return;
+  }
+  navigator.clipboard
+    ?.writeText(text)
+    .then(() => {
+      btn.textContent = "Copied";
+      window.setTimeout(() => {
+        if (btn.isConnected) btn.textContent = "Share";
+      }, 1500);
+    })
+    .catch(() => {
+      const out = document.getElementById("out") as HTMLTextAreaElement | null;
+      out?.select();
+      fail("Copy the selected text manually.");
+    });
+}
+
+function makeShareActionButton(getText: () => string): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "alt";
+  btn.textContent = "Share";
+  btn.onclick = () => {
+    playTap();
+    hapticTap();
+    shareOrCopyText(btn, getText);
+  };
+  return btn;
+}
+
 export function solo(
   level: number,
   save: { moves: number; lights: string } | undefined,
   enter: (id: string, seed?: number) => void,
 ) {
   enter("solo");
+  registerGameMenu({
+    onNewGame: () => {
+      saves.remove("solo");
+      solo(level, undefined, enter);
+    },
+  });
+
+  const shell = mountGameShell({
+    title: "Green Light",
+    mode: `Solo · Junction ${level} of ${puzzles.length}`,
+    desc: "Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.",
+    playClass: "solo-play",
+  });
+  shell.statusEl.className = "game-status-pill";
+
   const pickerMarkup = `<nav class="junction-picker" aria-label="Junctions">${puzzles
     .map(
       (_, idx) =>
         `<button type="button" class="junction-btn${idx + 1 === level ? " active" : ""}" data-level="${idx + 1}" aria-current="${idx + 1 === level ? "true" : "false"}">${idx + 1}</button>`,
     )
     .join("")}</nav>`;
-  show(
-    `<div class=play><small>Solo / Junction ${level} of ${puzzles.length}</small><h2>Green Light</h2><p>Turn every light green. Tap a tile to flip it and its neighbors above, below, left and right.</p><div class="game-status-strip"><span id=status role=status></span><button id=reset class=alt style="min-height:32px;padding:4px 10px;font-size:13px">Restart</button></div><div class="game-play-area">${pickerMarkup}<div id=grid></div><section id=send></section></div><div class="game-action-bar" id="soloActionBar" hidden><button id=next class="cta-primary">Next junction →</button></div></div>`,
-  );
-  for (const btn of document.querySelectorAll<HTMLButtonElement>(".junction-btn")) {
-    btn.onclick = () => solo(Number(btn.dataset.level), undefined, enter);
+
+  shell.body.innerHTML = `${pickerMarkup}<div class="ogs-board-stage"><div id="grid"></div></div>`;
+
+  for (const btn of shell.body.querySelectorAll<HTMLButtonElement>(
+    ".junction-btn",
+  )) {
+    btn.onclick = () => {
+      playTap();
+      hapticTap();
+      solo(Number(btn.dataset.level), undefined, enter);
+    };
   }
+
+  const resetBtn = document.createElement("button");
+  resetBtn.id = "reset";
+  resetBtn.type = "button";
+  resetBtn.className = "alt";
+  resetBtn.textContent = "Restart";
+  resetBtn.onclick = () => {
+    playTap();
+    hapticTap();
+    saves.remove("solo");
+    solo(level, undefined, enter);
+  };
+
+  let latestShareText = "";
+  const shareBtn = makeShareActionButton(() => latestShareText);
+  shareBtn.id = "soloShare";
+
+  const nextBtn = document.createElement("button");
+  nextBtn.id = "next";
+  nextBtn.type = "button";
+  nextBtn.className = "cta-primary";
+  nextBtn.textContent = "Next junction →";
+  nextBtn.onclick = () => {
+    playTap();
+    hapticTap();
+    solo((level % puzzles.length) + 1, undefined, enter);
+  };
+
   const n = level < 4 ? 3 : 4;
   const lights = Array<boolean>(n * n).fill(true);
   let moves = 0;
@@ -65,7 +165,9 @@ export function solo(
   }
   function render() {
     const done = lights.every(Boolean);
-    $("status").textContent = (done ? "All green! · " : "") + moves + " moves";
+    shell.statusEl.textContent =
+      (done ? "All green! · " : "") + moves + " moves";
+    shell.statusEl.classList.toggle("active", done);
     grid(
       n,
       (b, i) => {
@@ -77,6 +179,7 @@ export function solo(
       (i) => {
         flip(i);
         moves++;
+        hapticTap();
         if (!lights.every(Boolean)) {
           playTap();
           checkpoint("solo", {
@@ -92,18 +195,13 @@ export function solo(
       },
     );
     if (done) {
-      output(
-        `Green Light · Junction ${level} · ${moves} moves\nCan you beat it? ${link("solo" + level)}`,
-      );
-      const bar = document.getElementById("soloActionBar");
-      if (bar) bar.hidden = false;
+      latestShareText = `Green Light · Junction ${level} · ${moves} moves\nCan you beat it? ${link("solo" + level)}`;
+      output(latestShareText);
+      shell.setActions([resetBtn, shareBtn, nextBtn]);
+    } else {
+      shell.setActions([resetBtn]);
     }
   }
-  $("next").onclick = () => solo((level % puzzles.length) + 1, undefined, enter);
-  $("reset").onclick = () => {
-    saves.remove("solo");
-    solo(level, undefined, enter);
-  };
   render();
 }
 
@@ -121,22 +219,53 @@ export function challenge(
   },
 ) {
   deps.enter(id, seed);
+  const restartChallenge = () =>
+    edition
+      ? challenge(id, seed, [], edition, deps)
+      : challenge(id, (seed % 256) + 1, [], undefined, deps);
+  registerGameMenu({
+    onNewGame: restartChallenge,
+  });
+
   function remember(action: number | string) {
     actions.push(action);
     if (!edition) checkpoint(id, { actions, seed });
   }
-  deps.panel(
-    id,
-    edition ? `Daily · ${edition.date} UTC` : "Solo · Challenge " + seed,
-  );
-  $("panel").innerHTML =
-    "<div id=status role=status></div><div id=grid class=compact></div>";
-  $("extra").innerHTML = "<button id=again class=alt>New challenge</button>";
-  if (edition) $("again").textContent = "Replay daily";
-  $("again").onclick = () =>
-    edition
-      ? challenge(id, seed, [], edition, deps)
-      : challenge(id, (seed % 256) + 1, [], undefined, deps);
+
+  const mode = edition
+    ? `Daily · ${edition.date} UTC`
+    : "Solo · Challenge " + seed;
+  const title = deps.catalog[id]?.[0] || id;
+  const desc = deps.catalog[id]?.[1] || "";
+  const isClue = id === "digits" || id === "words";
+  const shell = mountGameShell({
+    title,
+    mode,
+    desc,
+    playClass: isClue
+      ? `challenge-play clue-play challenge-${id}`
+      : `challenge-play challenge-${id}`,
+  });
+  shell.statusEl.className = "game-status-pill active";
+
+  const againBtn = document.createElement("button");
+  againBtn.id = "again";
+  againBtn.type = "button";
+  againBtn.className = "alt";
+  againBtn.textContent = edition ? "Replay daily" : "New challenge";
+  againBtn.onclick = () => {
+    playTap();
+    hapticTap();
+    restartChallenge();
+  };
+
+  let latestShareText = "";
+  const shareBtn = makeShareActionButton(() => latestShareText);
+
+  if (!isClue) {
+    shell.setActions([againBtn]);
+  }
+
   const pick = picker(seed);
   const pool = Array.from({ length: 25 }, (_, i) => i);
   function sample(n: number) {
@@ -146,7 +275,7 @@ export function challenge(
     );
   }
   const status = (s: string) => {
-    $("status").textContent = s;
+    shell.setStatus(s);
   };
   function finish(s: string) {
     if (edition) {
@@ -161,21 +290,30 @@ export function challenge(
           fail("Streak not saved on this device.");
         }
       }
-      return output(
-        `${deps.catalog[id][0]} · ${edition.date} UTC · ${s}${tail}\n${link("daily-" + edition.date)}`,
-      );
+      latestShareText = `${title} · ${edition.date} UTC · ${s}${tail}\n${link("daily-" + edition.date)}`;
+      output(latestShareText);
+    } else {
+      saves.finish(id);
+      status(s);
+      latestShareText = `${title} · ${s}\n${link(id + "-" + seed)}`;
+      output(latestShareText);
     }
-    saves.finish(id);
-    status(s);
-    output(`${deps.catalog[id][0]} · ${s}\n${link(id + "-" + seed)}`);
+    againBtn.className = "cta-primary";
+    againBtn.textContent = edition ? "Replay daily" : "New challenge";
+    againBtn.removeAttribute("aria-label");
+    againBtn.removeAttribute("title");
+    shell.setActions([shareBtn, againBtn]);
   }
+
   if (id === "sonar") {
     const game = sonar(sample(3));
     (actions as number[]).forEach((i) => game.fire(i));
     if (game.won()) throw Error();
-    const shipsBar = document.createElement("div");
-    shipsBar.className = "sonar-hud";
-    $("panel").prepend(shipsBar);
+    const pipsEl = document.createElement("span");
+    pipsEl.className = "sonar-pips";
+    shell.statusStrip.insertBefore(pipsEl, shell.modeEl);
+    shell.body.innerHTML = `<div class="ogs-board-stage"><div id="grid" class="compact"></div></div>`;
+
     const clearCrosshair = () => {
       for (const btn of $("grid").querySelectorAll(".crosshair")) {
         btn.classList.remove("crosshair");
@@ -197,7 +335,11 @@ export function challenge(
       const count = game.shots.size;
       const found = [...game.shots.values()].filter((v) => v === 9).length;
       status(`${found}/3 found · ${count} scans`);
-      shipsBar.innerHTML = `<span class="sonar-pips" aria-label="${found} of 3 vessels found">${Array.from({ length: 3 }, (_, k) => `<i class="${k < found ? "hit" : ""}">${k < found ? "◆" : "◇"}</i>`).join("")}</span><span class="sonar-scans">${count} scans</span>`;
+      pipsEl.setAttribute("aria-label", `${found} of 3 vessels found`);
+      pipsEl.innerHTML = Array.from(
+        { length: 3 },
+        (_, k) => `<i class="${k < found ? "hit" : ""}">${k < found ? "◆" : "◇"}</i>`,
+      ).join("");
       grid(
         5,
         (b, i) => {
@@ -214,7 +356,13 @@ export function challenge(
         },
         (i) => {
           game.fire(i);
-          if (!game.won()) remember(i);
+          hapticTap();
+          if (game.won()) {
+            playWin();
+          } else {
+            playTap();
+            remember(i);
+          }
           render();
         },
       );
@@ -222,6 +370,7 @@ export function challenge(
     };
     render();
   }
+
   if (id === "trail") {
     const corridor = pick(5);
     const mines = sample(25)
@@ -230,19 +379,12 @@ export function challenge(
     const game = trail(mines);
     (actions as number[]).forEach((i) => game.step(i));
     if (game.end) throw Error();
-    const startEdge = document.createElement("div");
-    startEdge.className = "trail-edge";
-    startEdge.textContent = "START ↑ · top row";
-    const goalEdge = document.createElement("div");
-    goalEdge.className = "trail-edge goal";
-    goalEdge.textContent = "GOAL ↓ · bottom row";
-    $("grid").before(startEdge);
-    $("grid").after(goalEdge);
+    shell.body.innerHTML = `<div class="trail-edge">START ↑ · top row</div><div class="ogs-board-stage"><div id="grid" class="compact"></div></div><div class="trail-edge goal">GOAL ↓ · bottom row</div>`;
     const render = () => {
       status(
         game.path.length
           ? `Steps: ${game.path.length}`
-          : "Start anywhere on the top row",
+          : "Steps: 0 · Start top row",
       );
       grid(
         5,
@@ -269,7 +411,13 @@ export function challenge(
         },
         (i) => {
           game.step(i);
-          if (!game.end) remember(i);
+          hapticTap();
+          if (game.end === "Across!") {
+            playWin();
+          } else {
+            playTap();
+            if (!game.end) remember(i);
+          }
           render();
         },
       );
@@ -277,6 +425,7 @@ export function challenge(
     };
     render();
   }
+
   if (id === "draft") {
     const deck = Array.from({ length: 20 }, () => 1 + pick(6));
     const game = draft(deck);
@@ -298,9 +447,9 @@ export function challenge(
     });
     if (game.done()) throw Error();
     let round = 1 + Math.floor(actions.length / 3);
-    const hud = document.createElement("div");
-    hud.className = "draft-hud";
-    $("grid").before(hud);
+    shell.body.innerHTML = `<div class="draft-hud"></div><div class="draft-stage"><div id="grid" class="cards"></div></div>`;
+    const hud = shell.body.querySelector<HTMLElement>(".draft-hud")!;
+    const stage = shell.body.querySelector<HTMLElement>(".draft-stage")!;
     const renderHud = () => {
       const preview =
         runningSum === 12
@@ -313,7 +462,7 @@ export function challenge(
       hud.innerHTML = `<div class="draft-sum"><strong>Hand sum: ${runningSum} / 12</strong><span>${pickInHand}/3 cards · ${preview}</span></div><div class="draft-rounds" aria-label="Hand scores">${Array.from({ length: 5 }, (_, k) => `<span class="${k < handScores.length ? "done" : k === handScores.length ? "current" : ""}"><small>H${k + 1}</small><b>${k < handScores.length ? handScores[k] : "–"}</b></span>`).join("")}</div>`;
     };
     const render = (last = "") => {
-      status(`${game.score} points · Hand ${round}/5 ${last}`);
+      status(`${game.score} pts · Hand ${round}/5 ${last}`);
       renderHud();
       grid(
         2,
@@ -328,6 +477,7 @@ export function challenge(
           runningSum += val;
           pickInHand++;
           const sum = game.take(i);
+          hapticTap();
           if (sum) {
             handScores.push(
               sum === 12 ? 10 : sum < 12 ? Math.max(0, sum - 5) : 0,
@@ -336,20 +486,27 @@ export function challenge(
             pickInHand = 0;
           }
           if (game.done()) {
+            playWin();
             renderHud();
             $("grid").replaceChildren();
+            const card = document.createElement("div");
+            card.className = "draft-complete-card";
+            card.innerHTML = `<strong>${game.score} / 50</strong><span>All 5 hands scored</span>`;
+            stage.append(card);
             return finish(game.score + " / 50 points");
           }
+          playTap();
           remember(i);
           if (sum) round++;
-          render(sum ? "· Last sum " + sum : "");
+          render(sum ? "· Last " + sum : "");
         },
       );
       $("grid").className = "cards";
-      $("grid").style.gridTemplateColumns = "repeat(4,1fr)";
+      $("grid").style.gridTemplateColumns = "repeat(4, minmax(0, 1fr))";
     };
     render();
   }
+
   if (id === "digits" || id === "words") {
     const word = id === "words";
     const answer = word
@@ -358,8 +515,29 @@ export function challenge(
     const maxTries = word ? 8 : 6;
     let left = maxTries;
     status(left + " guesses left");
-    $("grid").outerHTML =
-      `<div class="clue-legend" aria-hidden="true"><span class="exact">✓ exact</span><span class="up">↑ ${word ? "later" : "higher"}</span><span class="down">↓ ${word ? "earlier" : "lower"}</span></div><ol id=history class="clue-history"></ol><div id="slots" class="clue-slots" aria-hidden="true"></div><form id=form class="clue-form"><label for=guess>${word ? "Four letters" : "Four digits"}</label><div class="clue-input-row"><input required maxlength=4 minlength=4 id=guess autocomplete=off inputmode=${word ? "text" : "numeric"} pattern="${word ? "[A-Za-z]" : "[0-9]"}{4}"><button id=check>Check</button></div></form>`;
+
+    const legend = document.createElement("div");
+    legend.className = "clue-legend";
+    legend.setAttribute("aria-hidden", "true");
+    legend.innerHTML = `<span class="exact">✓ exact</span><span class="up">↑ ${word ? "later" : "higher"}</span><span class="down">↓ ${word ? "earlier" : "lower"}</span>`;
+    shell.statusStrip.insertBefore(legend, shell.modeEl);
+
+    shell.body.innerHTML = `<div class="clue-board" id="clueBoard"><ol id="history" class="clue-history"></ol><div id="slots" class="clue-slots" aria-hidden="true"></div></div>`;
+
+    const form = document.createElement("form");
+    form.id = "form";
+    form.className = "clue-bar-form";
+    form.innerHTML = `<input required maxlength="4" minlength="4" id="guess" aria-label="${word ? "Four letters" : "Four digits"}" placeholder="${word ? "WORD" : "0000"}" autocomplete="off" inputmode="${word ? "text" : "numeric"}" pattern="${word ? "[A-Za-z]" : "[0-9]"}{4}"><button id="check" type="submit" class="cta-primary">Check</button>`;
+
+    againBtn.className = "alt clue-again-compact";
+    againBtn.textContent = "↻";
+    againBtn.setAttribute(
+      "aria-label",
+      edition ? "Replay daily" : "New challenge",
+    );
+    againBtn.title = edition ? "Replay daily" : "New challenge";
+    shell.setActions([form, againBtn]);
+
     const appendRow = (guess: string) => {
       const marks = hints(answer, guess);
       const li = document.createElement("li");
@@ -375,6 +553,12 @@ export function challenge(
       $("history").append(li);
     };
     const renderSlots = () => {
+      const boardEl = document.getElementById("clueBoard");
+      const used = $("history").children.length;
+      if (boardEl) {
+        boardEl.style.setProperty("--clue-used", String(used));
+        boardEl.style.setProperty("--clue-left", String(left));
+      }
       const el = document.getElementById("slots");
       if (!el) return;
       el.replaceChildren();
@@ -394,15 +578,18 @@ export function challenge(
     }
     renderSlots();
     status(left + " guesses left");
-    $<HTMLFormElement>("form").onsubmit = (e) => {
+    form.onsubmit = (e) => {
       e.preventDefault();
       const input = $<HTMLInputElement>("guess");
       const guess = input.value.toUpperCase();
       appendRow(guess);
       left--;
       renderSlots();
+      hapticTap();
       if (guess === answer || !left) {
-        $("form").remove();
+        if (guess === answer) playWin();
+        else playTap();
+        form.remove();
         finish(
           guess === answer
             ? "Solved in " + $("history").children.length
@@ -410,6 +597,7 @@ export function challenge(
         );
         if (guess !== answer) status("Answer: " + answer);
       } else {
+        playTap();
         status(left + " guesses left");
         remember(guess);
         input.select();
