@@ -236,7 +236,12 @@ export function openJoinSheet(cb: ShellCallbacks) {
   };
 }
 
-export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
+export function openLaunchSheet(
+  g: GameDef,
+  cb: ShellCallbacks,
+  opts?: { inGame?: boolean },
+) {
+  const inGame = Boolean(opts?.inGame);
   const prefs = readLibraryPrefs();
   const favSet = new Set(prefs.favorites);
   const sheet = $("launchSheet");
@@ -269,51 +274,57 @@ export function openLaunchSheet(g: GameDef, cb: ShellCallbacks) {
       return `<button type="button" class="launch-mode-btn${idx === 0 ? "" : " secondary"}" data-launch-mode="${m}"><span>${modeLabel[m]}</span><span aria-hidden="true">›</span></button>`;
     })
     .join("");
-  const printHtml = g.printable
-    ? `<button type="button" id="launchPrintBtn" class="launch-mode-btn secondary"><span>${g.id === "car" ? "Print studio" : "Print"}</span><span aria-hidden="true">⎙</span></button>`
-    : "";
-  sheet.innerHTML = `<div class="sheet-handle"></div><div class="ogs-card-art" data-palette="${g.palette}" style="border-radius:14px;margin-bottom:14px;border:1px solid var(--border-subtle)">${cardArt(g.artKey)}<button type="button" id="launchFavBtn" class="launch-fav-btn" aria-pressed="${favSet.has(g.id)}" aria-label="Toggle favorite">${favSet.has(g.id) ? "★" : "☆"}</button><button type="button" class="sheet-close-btn sheet-close-overlay" aria-label="Close">×</button></div><div class="sheet-head" style="margin-bottom:6px"><h2>${g.title}</h2><span style="font-size:12px;color:var(--text-secondary)">${g.playersLabel} · ${g.category}</span></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">${g.desc}</p>${seatHtml}<div class="launch-modes">${modesHtml}${printHtml}</div>`;
+  const printHtml =
+    !inGame && g.printable
+      ? `<button type="button" id="launchPrintBtn" class="launch-mode-btn secondary"><span>${g.id === "car" ? "Print studio" : "Print"}</span><span aria-hidden="true">⎙</span></button>`
+      : "";
+  sheet.innerHTML = inGame
+    ? `<div class="sheet-handle"></div><div class="sheet-head"><h2>New game · ${g.title}</h2><button type="button" class="sheet-close-btn" aria-label="Close">×</button></div>${seatHtml}<div class="launch-modes">${modesHtml}</div>`
+    : `<div class="sheet-handle"></div><div class="ogs-card-art" data-palette="${g.palette}" style="border-radius:14px;margin-bottom:14px;border:1px solid var(--border-subtle)">${cardArt(g.artKey)}<button type="button" id="launchFavBtn" class="launch-fav-btn" aria-pressed="${favSet.has(g.id)}" aria-label="Toggle favorite">${favSet.has(g.id) ? "★" : "☆"}</button><button type="button" class="sheet-close-btn sheet-close-overlay" aria-label="Close">×</button></div><div class="sheet-head" style="margin-bottom:6px"><h2>${g.title}</h2><span style="font-size:12px;color:var(--text-secondary)">${g.playersLabel} · ${g.category}</span></div><p style="margin:0 0 12px;color:var(--text-secondary);font-size:13.5px">${g.desc}</p>${seatHtml}<div class="launch-modes">${modesHtml}${printHtml}</div>`;
   sheet.querySelector<HTMLButtonElement>(".sheet-close-btn")!.onclick = closeAllSheets;
   openModalSheet("launchSheet");
 
-  $("launchFavBtn").onclick = () => {
-    const p = readLibraryPrefs();
-    p.favorites = p.favorites.includes(g.id)
-      ? p.favorites.filter((id) => id !== g.id)
-      : [...p.favorites, g.id];
-    saveLibraryPrefs(p);
-    const on = p.favorites.includes(g.id);
-    $("launchFavBtn").textContent = on ? "★" : "☆";
-    $("launchFavBtn").setAttribute("aria-pressed", String(on));
-    const shelfGrid = document.getElementById("shelfCards");
-    if (shelfGrid) {
-      const card = shelfGrid.querySelector<HTMLElement>(`.ogs-card[data-game="${g.id}"]`);
-      if (card) {
-        if (p.favoritesOnly && !on) {
-          card.remove();
-          const remaining = shelfGrid.querySelectorAll(".ogs-card").length;
-          const countEl = document.getElementById("shelfCount");
-          if (countEl) countEl.textContent = `${remaining} ${remaining === 1 ? "game" : "games"}`;
-          const emptyEl = document.getElementById("shelfEmpty");
-          if (remaining === 0) {
-            shelfGrid.hidden = true;
-            if (emptyEl) emptyEl.hidden = false;
-          }
-        } else {
-          const favBtn = card.querySelector<HTMLButtonElement>(".ogs-fav-btn");
-          if (favBtn) {
-            favBtn.setAttribute("aria-pressed", String(on));
-            favBtn.textContent = on ? "★" : "☆";
-            favBtn.setAttribute("aria-label", `${on ? "Remove" : "Favorite"} ${g.title}`);
+  const launchFavBtn = document.getElementById("launchFavBtn");
+  if (launchFavBtn) {
+    launchFavBtn.onclick = () => {
+      const p = readLibraryPrefs();
+      p.favorites = p.favorites.includes(g.id)
+        ? p.favorites.filter((id) => id !== g.id)
+        : [...p.favorites, g.id];
+      saveLibraryPrefs(p);
+      const on = p.favorites.includes(g.id);
+      launchFavBtn.textContent = on ? "★" : "☆";
+      launchFavBtn.setAttribute("aria-pressed", String(on));
+      const shelfGrid = document.getElementById("shelfCards");
+      if (shelfGrid) {
+        const card = shelfGrid.querySelector<HTMLElement>(`.ogs-card[data-game="${g.id}"]`);
+        if (card) {
+          if (p.favoritesOnly && !on) {
+            card.remove();
+            const remaining = shelfGrid.querySelectorAll(".ogs-card").length;
+            const countEl = document.getElementById("shelfCount");
+            if (countEl) countEl.textContent = `${remaining} ${remaining === 1 ? "game" : "games"}`;
+            const emptyEl = document.getElementById("shelfEmpty");
+            if (remaining === 0) {
+              shelfGrid.hidden = true;
+              if (emptyEl) emptyEl.hidden = false;
+            }
+          } else {
+            const favBtn = card.querySelector<HTMLButtonElement>(".ogs-fav-btn");
+            if (favBtn) {
+              favBtn.setAttribute("aria-pressed", String(on));
+              favBtn.textContent = on ? "★" : "☆";
+              favBtn.setAttribute("aria-label", `${on ? "Remove" : "Favorite"} ${g.title}`);
+            }
           }
         }
+        return;
       }
-      return;
-    }
-    const scrollY = window.scrollY;
-    cb.rerender();
-    window.scrollTo(0, scrollY);
-  };
+      const scrollY = window.scrollY;
+      cb.rerender();
+      window.scrollTo(0, scrollY);
+    };
+  }
 
   const seatSelect = document.getElementById("launchSeats") as HTMLSelectElement | null;
   const mailLaunchBtn = sheet.querySelector<HTMLButtonElement>('[data-launch-mode="mail"]');
