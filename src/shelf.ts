@@ -11,6 +11,7 @@ import {
 } from "./shell/gameMenu";
 import {
   closeAllSheets,
+  openLaunchSheet,
   openOverflowSheet,
   openRulesSheet,
   renderLibraryTab,
@@ -119,11 +120,16 @@ function enter(id: string, seed?: number) {
     const override = getGameMenu();
     const activeTitle = override?.title || title;
     const isPrintable = gameDef ? gameDef.printable : (override?.printable ?? true);
+    const hasModeOrSeatChoice = Boolean(
+      gameDef && (gameDef.launchModes.length > 1 || gameDef.hasSeats),
+    );
     openOverflowSheet({
       title: activeTitle,
       printable: isPrintable,
       extraActions: override?.extraActions,
-      onNewGame: override?.onNewGame ?? (() => shellCallbacks.launchGame(id, "local")),
+      onNewGame: hasModeOrSeatChoice
+        ? () => openLaunchSheet(gameDef!, shellCallbacks, { inGame: true })
+        : (override?.onNewGame ?? (() => shellCallbacks.launchGame(id, "solo"))),
       onPrint: override?.onPrint ?? (() => openSheet(id, activeTitle, seed)),
       onBack: override?.onBack ?? home,
     });
