@@ -40,7 +40,7 @@ jobs:
       - run: npx playwright-core install chromium --with-deps
       - name: Run browser smoke suite
         run: |
-          npx vite preview --port 4173 --strictPort &
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
           PREVIEW_PID=$!
           trap 'kill $PREVIEW_PID 2>/dev/null || true' EXIT
           for _ in $(seq 1 30); do
