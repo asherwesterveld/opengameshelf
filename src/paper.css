@@ -87,6 +87,14 @@
   max-height: none;
   margin: auto;
 }
+.sheet-dice table {
+  margin: 4px auto 8px;
+}
+.sheet-dice td,
+.sheet-dice th {
+  height: 6.5mm;
+  font-size: 12px;
+}
 .sheet-dice td,
 .sheet-duel td {
   width: 23mm;
